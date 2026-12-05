@@ -1,14 +1,12 @@
 import 'media_preparation_queue.dart';
-import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'dart:ui' as ui;
-import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import '../model/m3_motion.dart';
 import '../model/project.dart';
 import 'gif_media.dart';
+import 'derived_media_cache.dart';
 
 /// A cached MP4 of just the selected GIF segment, shared by preview and export.
 /// Frame extraction is serial, honors disposal, and retains only sampled frames.
@@ -16,72 +14,29 @@ class GifVideos {
   static final instance = GifVideos();
   static const channel = MethodChannel('dev.mockareel/gif');
   final Directory? root;
-  final _pending = <String, Future<String>>{};
-  Future<void> _queue = Future.value();
-  int _generation = 0;
+  late final _cache = DerivedMediaCache(
+    directory:
+        root ?? Directory('${Directory.systemTemp.path}/mockareel-gif-v2'),
+    extensions: const {'mp4'},
+    maxBytes: 256 * 1024 * 1024,
+    cancelled: () => const FormatException('GIF preparation cancelled.'),
+  );
   GifVideos({this.root});
   Future<String> video(ReelClip clip) async {
-    final token = _generation;
+    final token = _cache.generation;
     // Snapshot mutable editor fields before the first asynchronous operation.
     final request = ReelClip.fromJson(clip.toJson());
     await GifMedia.hydrate(request);
     if (!request.isGif) throw const FormatException('This media is not a GIF.');
     final stat = await File(request.path).stat();
-    final key = sha256
-        .convert(
-          utf8.encode(
-            'gif-v2:${request.path}:${stat.size}:${stat.modified.microsecondsSinceEpoch}:${request.trimStart}:${request.duration}:${request.loopGif}',
-          ),
-        )
-        .toString();
-    final directory =
-        root ?? Directory('${Directory.systemTemp.path}/mockareel-gif-v2');
-    await directory.create(recursive: true);
-    final target = File('${directory.path}/$key.mp4');
-    if (await target.exists() && await target.length() > 0) {
-      await target.setLastModified(DateTime.now());
-      return target.path;
-    }
-    final pendingKey = '$key:$token';
-    final existing = _pending[pendingKey];
-    if (existing != null) return existing;
-    final task = _queue.catchError((Object _) {}).then((_) async {
-      if (token != _generation) {
-        throw const FormatException('GIF preparation cancelled.');
-      }
-      // Cache maintenance is confined to this directory; scratch frames never
-      // become project assets. Recently used clips remain available to players.
-      await _prune(directory, target.path);
-      return MediaPreparationQueue.run(() => _encode(request, target, token));
-    });
-    _pending[pendingKey] = task;
-    _queue = task.then<void>((_) {}, onError: (Object _, StackTrace __) {});
-    try {
-      return await task;
-    } finally {
-      _pending.remove(pendingKey);
-    }
-  }
-
-  Future<void> _prune(Directory dir, String protected) async {
-    final files = <File>[];
-    await for (final entry in dir.list()) {
-      if (entry is File &&
-          entry.path.endsWith('.mp4') &&
-          entry.path != protected) {
-        files.add(entry);
-      }
-    }
-    files.sort((a, b) => a.lastModifiedSync().compareTo(b.lastModifiedSync()));
-    var size = files.fold<int>(0, (n, f) => n + f.lengthSync());
-    for (final file in files) {
-      if (DateTime.now().difference(await file.lastModified()).inHours > 48 ||
-          size > 256 * 1024 * 1024) {
-        final bytes = await file.length();
-        await file.delete();
-        size -= bytes;
-      }
-    }
+    return _cache.prepare(
+      signature:
+          'gif-v2:${request.path}:${stat.size}:${stat.modified.microsecondsSinceEpoch}:${request.trimStart}:${request.duration}:${request.loopGif}',
+      extension: 'mp4',
+      generation: token,
+      create: (target) =>
+          MediaPreparationQueue.run(() => _encode(request, target, token)),
+    );
   }
 
   Future<String> _encode(ReelClip clip, File target, int token) async {
@@ -116,7 +71,7 @@ class GifVideos {
       final paths = <int, String>{};
       var bytes = 0;
       for (var i = 0; i <= last; i++) {
-        if (token != _generation) {
+        if (token != _cache.generation) {
           throw const FormatException('GIF preparation cancelled.');
         }
         final frame = await codec.getNextFrame();
@@ -166,7 +121,7 @@ class GifVideos {
           });
         }
       }
-      if (token != _generation) {
+      if (token != _cache.generation) {
         throw const FormatException('GIF preparation cancelled.');
       }
       await channel.invokeMethod<void>('encode', {
@@ -177,7 +132,7 @@ class GifVideos {
         'height': height,
         'output': partial.path,
       });
-      if (token != _generation) {
+      if (token != _cache.generation) {
         throw const FormatException('GIF preparation cancelled.');
       }
       if (!await partial.exists() || await partial.length() == 0) {
@@ -196,8 +151,6 @@ class GifVideos {
     }
   }
 
-  Future<void> cancel() async {
-    _generation++;
-    if (_pending.isNotEmpty) await channel.invokeMethod<void>('cancel');
-  }
+  Future<void> cancel() =>
+      _cache.cancel(() => channel.invokeMethod<void>('cancel'));
 }

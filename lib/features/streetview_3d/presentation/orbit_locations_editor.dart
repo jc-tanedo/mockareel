@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../../../widgets/streetview_inspector.dart';
 import 'package:mockareel/model/project.dart';
 import 'package:mockareel/model/streetview_layout.dart';
 import 'package:mockareel/model/streetview_timeline.dart';
@@ -459,6 +460,10 @@ class _OrbitLocationsEditorState extends State<OrbitLocationsEditor> {
                     icon: const Icon(Icons.my_location),
                     label: const Text('Use locations from media GPS'),
                   ),
+                StreetviewJourneyControls(
+                  project: widget.project,
+                  onChanged: widget.onChanged,
+                ),
                 OutputThemePicker(
                   project: widget.project,
                   onChanged: widget.onChanged,

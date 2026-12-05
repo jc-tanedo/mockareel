@@ -47,7 +47,7 @@ void main() {
     'camera projects arrows with the Android homography and holds its last frame',
     () {
       final c = moving();
-      // Shared goldens are also tested against the native texture matrix.
+      final matrix = StreetviewMotion.nativeFrames(c);
       for (final row in [
         [0.0, 52.5287801354672, 518.2630981924528],
         [1.5, 47.682719393559125, 514.9476741840274],
@@ -56,6 +56,15 @@ void main() {
         final point = StreetviewMotion.at(c, row[0]).project(63, 498);
         expect(point.x, closeTo(row[1], .00001));
         expect(point.y, closeTo(row[2], .00001));
+        final frame = (row[0] * 60).round().clamp(0, 239) * 9;
+        const x = (63 - 180) / 180;
+        const y = (320 - 498) / 320;
+        final w = matrix[frame + 6] * x + 1;
+        expect(
+          180 + 180 * (matrix[frame] * x + matrix[frame + 2]) / w,
+          closeTo(row[1], .0001),
+        );
+        expect(320 - 320 * matrix[frame + 4] * y / w, closeTo(row[2], .0001));
       }
       expect(StreetviewMotion.at(c, 4).scale, StreetviewMotion.at(c, 40).scale);
       expect(StreetviewMotion.sample(-1, 4), 0);
@@ -82,12 +91,6 @@ void main() {
       expect(restored.streetview.slowPan, false);
       expect(restored.streetview.turntable, true);
       expect(restored.streetview.turntableReverse, false);
-      expect(StreetviewMotion.native(restored), {
-        'zoom': 0.0,
-        'pan': 0.0,
-        'turn': 12.0,
-        'turnReverse': false,
-      });
       restored.streetview.turntable = false;
       expect(StreetviewMotion.active(restored), false);
       expect(StreetviewMotion.at(restored, 2).project(63, 498).x, 63);

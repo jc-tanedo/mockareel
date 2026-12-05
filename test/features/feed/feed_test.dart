@@ -158,6 +158,8 @@ void main() {
       await tester.tap(find.text('TikTok FYP scroll'));
       await tester.pumpAndSettle();
       expect(find.byType(FeedEditorPage), findsOneWidget);
+      await tester.tap(find.text('Scene'));
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.widgetWithText(TextFormField, 'Search query'),
         'My custom search',
@@ -204,13 +206,36 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Posts').last);
+      await tester.tap(find.text('Clips').last);
       await tester.pumpAndSettle();
+      final scroll = find
+          .descendant(
+            of: find.byKey(const ValueKey('feed-clip-controls')),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.scrollUntilVisible(
+        find.text('Post identity'),
+        160,
+        scrollable: scroll,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Post identity'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.widgetWithText(TextFormField, 'Username'),
+      );
       await tester.enterText(
         find.widgetWithText(TextFormField, 'Username'),
         'changed',
       );
       await tester.pump(const Duration(milliseconds: 800));
+      await tester.scrollUntilVisible(
+        find.text('Caption').last,
+        150,
+        scrollable: scroll,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Caption').last);
       await tester.pumpAndSettle();
       await tester.enterText(
@@ -223,10 +248,15 @@ void main() {
       expect((await store.restore()).clips.first.post.title, 'New headline');
       for (final size in [const Size(360, 640), const Size(844, 390)]) {
         tester.view.physicalSize = size;
-        for (final label in ['Sequence', 'Posts', 'Audio', 'Export']) {
+        await tester.pumpAndSettle();
+        for (final label in ['Scene', 'Clips', 'Audio', 'Export']) {
           await tester.tap(find.text(label).last);
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: '$size $label');
+          if (label == 'Export') {
+            await tester.binding.handlePopRoute();
+            await tester.pumpAndSettle();
+          }
         }
       }
       await tester.pumpWidget(const SizedBox());
@@ -249,36 +279,47 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Posts').last);
+      await tester.tap(find.text('Clips').last);
       await tester.pumpAndSettle();
-      for (final tool in ['Caption', 'Stats', 'Timing & frame', 'Identity']) {
-        await tester.ensureVisible(find.text(tool).last);
+      final scroll = find
+          .descendant(
+            of: find.byKey(const ValueKey('feed-clip-controls')),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      for (final tool in ['Post identity', 'Caption', 'Post stats']) {
+        await tester.scrollUntilVisible(
+          find.text(tool),
+          160,
+          scrollable: scroll,
+        );
+        await tester.pumpAndSettle();
         await tester.tap(find.text(tool).last);
         await tester.pumpAndSettle();
-        expect(find.text('Remove post').hitTestable(), findsOneWidget);
+        expect(find.byTooltip('Remove post').hitTestable(), findsOneWidget);
       }
       final original = p.clips.first;
-      await tester.tap(find.text('Remove post'));
+      await tester.tap(find.byTooltip('Remove post'));
       await tester.pumpAndSettle();
       await tester.pump(const Duration(milliseconds: 800));
       expect(p.clips.length, 1);
       expect((await store.restore()).clips.single.id, p.clips.single.id);
-      expect(find.widgetWithText(TextFormField, 'poster1'), findsOneWidget);
+      expect(find.byTooltip('Photo 1'), findsOneWidget);
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
       await tester.pump(const Duration(milliseconds: 800));
       expect(p.clips.first, same(original));
       expect((await store.restore()).clips.length, 2);
-      expect(find.widgetWithText(TextFormField, 'poster0'), findsOneWidget);
+      expect(find.byTooltip('Photo 0'), findsOneWidget);
       for (var i = 0; i < 2; i++) {
-        await tester.tap(find.text('Remove post'));
+        await tester.tap(find.byTooltip('Remove post'));
         await tester.pumpAndSettle();
       }
       await tester.pump(const Duration(milliseconds: 800));
       expect(p.clips, isEmpty);
       expect((await store.restore()).clips, isEmpty);
       expect(find.text('One post per photo or video'), findsOneWidget);
-      expect(find.text('Remove post'), findsNothing);
+      expect(find.byTooltip('Remove post'), findsNothing);
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
       expect(p.clips.single.post.username, 'poster1');
@@ -327,6 +368,9 @@ void main() {
       Map? arguments;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(NativeRenderer.channel, (call) async {
+            if (call.method == 'inspect') {
+              return {'hasAudio': true, 'duration': 3.5};
+            }
             arguments = call.arguments as Map;
             return '/tmp/feed.mp4';
           });
@@ -344,7 +388,12 @@ void main() {
           ['frame.png'],
         ],
         transitions: [0, .42],
-        music: MusicTrack(path: 'song.mp3', name: 'song', sourceDuration: 20),
+        music: MusicTrack(
+          path: 'song.mp3',
+          name: 'song',
+          sourceDuration: 20,
+          trimStart: 1,
+        ),
       );
       expect(arguments!['template'], 'tiktok-feed');
       expect((arguments!['clips'] as List).first['zoom'], 1.8);
@@ -353,7 +402,15 @@ void main() {
         ['frame.png'],
       ]);
       expect(arguments!['transitions'], [0, .42]);
+      final motion = (arguments!['clips'] as List).last['entryFrames'] as List;
+      expect(motion.first, 640);
+      expect(motion, hasLength(26));
       expect((arguments!['music'] as Map)['path'], 'song.mp3');
+      expect((arguments!['music'] as Map)['segments'], [
+        {'startMs': 1000, 'endMs': 3500, 'timelineOffsetMs': 0},
+        {'startMs': 1000, 'endMs': 3500, 'timelineOffsetMs': 2500},
+        {'startMs': 1000, 'endMs': 2000, 'timelineOffsetMs': 5000},
+      ]);
     },
   );
 }

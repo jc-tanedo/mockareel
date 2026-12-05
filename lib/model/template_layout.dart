@@ -17,14 +17,20 @@ abstract final class TemplateLayout {
     return (time / p.sheetIntroSeconds).clamp(0.0, 1.0);
   }
 
-  static double sheetOffset(ReelProject p, double time) {
-    if (p.sheetIntroSeconds <= 0 || time >= p.sheetIntroSeconds) return 0;
-    return introDistance *
-        (1.0 - M3Motion.slowSpatial.at(time, p.sheetIntroSeconds));
+  static double sheetOffset(ReelProject p, double time) =>
+      sheetOffsetAt(time, p.sheetIntroSeconds);
+
+  static double sheetOffsetAt(double time, double duration) {
+    if (duration <= 0 || time >= duration) return 0;
+    return introDistance * (1.0 - M3Motion.slowSpatial.at(time, duration));
   }
 
-  static double transitionDuration(ReelProject p, int index) =>
-      index <= 0 ? 0 : min(p.slideSeconds, p.clips[index].duration * .45);
+  static double transitionDuration(ReelProject p, int index) => index <= 0
+      ? 0
+      : cardSlideDuration(p.slideSeconds, p.clips[index].duration);
+
+  static double cardSlideDuration(double slideSeconds, double clipSeconds) =>
+      min(slideSeconds, clipSeconds * .45);
 
   static ({int from, int to, double progress}) slideProgress(
     ReelProject p,

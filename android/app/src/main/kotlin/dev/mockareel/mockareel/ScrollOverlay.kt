@@ -8,26 +8,19 @@ import androidx.media3.effect.BitmapOverlay
 import java.io.File
 import kotlin.math.*
 
-internal object ScrollMotion {
+internal class ScrollMotion(private val spring: M3Spring) {
     fun entryOffset(previousWidth: Float, gap: Float, elapsed: Double, duration: Double): Float {
         if (duration <= 0 || elapsed >= duration) return 0f
-        val t = M3Motion.defaultSpatial.at(elapsed, duration)
+        val t = spring.at(elapsed, duration)
         return ((previousWidth + gap) * (1.0 - t)).toFloat()
     }
 }
 
-internal object SheetMotion {
-    // UI intro frames are captured at 60 fps. Match texture/mask geometry to the
-    // same frame, including microsecond timestamps just below 1/60 second.
-    fun sampleTime(time: Double, duration: Double, frames: Int): Double {
-        if (frames <= 0 || time >= duration) return time
-        return min((time * M3Motion.EXPORT_FPS).roundToInt(), frames - 1) / M3Motion.EXPORT_FPS.toDouble()
-    }
+internal class SheetMotion(private val seconds: Double, private val offsets: FloatArray) {
+    fun frame(time: Double): Int =
+        if (time >= seconds) -1 else FeedMotion.frame(time, offsets.size)
 
-    fun offset(time: Double, duration: Double): Float {
-        if (duration <= 0 || time >= duration) return 0f
-        return (130.0 * (1.0 - M3Motion.slowSpatial.at(time, duration))).toFloat()
-    }
+    fun offset(time: Double): Float = offsets.getOrElse(frame(time)) { 0f }
 }
 
 internal class ClipClock {
@@ -102,7 +95,8 @@ internal class ScrollOverlay(
     private val clock: ClipClock,
     private val globalStart: Double,
     private val clipDuration: Double,
-    private val introSeconds: Double,
+    private val intro: SheetMotion,
+    private val scroll: ScrollMotion,
     private val introFrames: List<String>,
     private val backgroundColor: Int,
     private val progressColor: Int,
@@ -137,12 +131,12 @@ internal class ScrollOverlay(
         lastTimeUs = presentationTimeUs
         val bitmap = frame ?: Bitmap.createBitmap(layout.width, layout.height, Bitmap.Config.ARGB_8888).also { frame = it }
         val elapsed = clock.elapsed(presentationTimeUs)
-        val globalTime = SheetMotion.sampleTime(globalStart + elapsed, introSeconds, introFrames.size)
-        val shift = SheetMotion.offset(globalTime, introSeconds) * layout.scale
+        val globalTime = globalStart + elapsed
+        val shift = intro.offset(globalTime) * layout.scale
         val gallery = RectF(layout.gallery).apply { offset(0f, shift) }
-        val introIndex = (globalTime * M3Motion.EXPORT_FPS).roundToInt()
+        val introIndex = intro.frame(globalTime)
         val slideIndex = (elapsed * M3Motion.EXPORT_FPS).roundToInt()
-        val path = if (globalTime < introSeconds && introIndex < introFrames.size) {
+        val path = if (introIndex in introFrames.indices) {
             introFrames[introIndex]
         } else if (slideFrames.isNotEmpty() && elapsed < duration) {
             slideFrames[slideIndex.coerceIn(0, slideFrames.size - 1)]
@@ -153,7 +147,7 @@ internal class ScrollOverlay(
         val overlay = requireNotNull(ui)
         bitmap.eraseColor(Color.TRANSPARENT)
         val canvas = Canvas(bitmap)
-        val entry = if (index == 0) 0f else ScrollMotion.entryOffset(cards[index - 1].width, layout.gap, clock.elapsed(presentationTimeUs), duration)
+        val entry = if (index == 0) 0f else scroll.entryOffset(cards[index - 1].width, layout.gap, clock.elapsed(presentationTimeUs), duration)
         val offset = starts[index] - entry
         canvas.save()
         canvas.clipRect(gallery)
@@ -231,17 +225,6 @@ internal class ScrollOverlay(
 }
 
 internal object FeedMotion {
-    fun sample(time: Double): Double = max(0, (time * M3Motion.EXPORT_FPS).roundToInt()) / M3Motion.EXPORT_FPS.toDouble()
-    fun entry(elapsed: Double, duration: Double): Float {
-        if (duration <= 0 || elapsed >= duration) return 0f
-        val q = M3Motion.quantize(elapsed, duration)
-        return (640.0 * (1.0 - M3Motion.defaultSpatial.at(q, duration))).toFloat()
-    }
-    fun searchEnterScale(elapsed: Double, duration: Double): Float {
-        if (duration <= 0.0 || elapsed >= duration) return 1f
-        val q = M3Motion.quantize(elapsed, duration)
-        return M3Motion.lerp(0.94, 1.0, M3Motion.defaultSpatial.at(q, duration)).toFloat()
-    }
     fun frame(elapsed: Double, count: Int): Int =
         if (count <= 0) -1 else (elapsed * M3Motion.EXPORT_FPS).roundToInt().coerceIn(0, count - 1)
 }

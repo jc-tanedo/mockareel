@@ -1,11 +1,12 @@
+import 'dart:io';
 import 'package:flutter/services.dart';
 import '../model/project.dart';
-import '../model/template_layout.dart';
 import '../theme/output_palette.dart';
 import 'gif_media.dart';
 import 'gif_videos.dart';
 import 'media_edits.dart';
 import 'media_preparation_queue.dart';
+import 'render_plan.dart';
 
 class NativeRenderer {
   static const channel = MethodChannel('dev.mockareel/render');
@@ -74,37 +75,27 @@ class NativeRenderer {
       clips.add(await _source(clip));
       starts.add(await poster(clip));
       ends.add(await poster(clip, position: clip.duration - .001));
-      if (generation != _generation) {
-        throw PlatformException(code: 'CANCELLED', message: 'Export cancelled');
-      }
+      _checkGeneration(generation);
     }
-    final path = await MediaPreparationQueue.run(() {
-      if (generation != _generation) {
-        throw PlatformException(code: 'CANCELLED', message: 'Export cancelled');
-      }
-      return channel.invokeMethod<String>('export', {
-        'clips': clips,
-        'overlays': overlays,
-        'posters': starts,
-        'endPosters': ends,
-        'layout': TemplateLayout.native,
-        'backgroundColor': OutputPalette(
-          dark: project.darkOutput,
-        ).surface.toARGB32(),
-        'progressColor': OutputPalette(
-          dark: project.darkOutput,
-        ).progress.toARGB32(),
-        'slideSeconds': project.slideSeconds,
-        'music': project.music?.toJson(),
-        'sheetIntroSeconds': introFrames.isEmpty
-            ? 0
-            : project.sheetIntroSeconds,
-        'introFrames': introFrames,
-        if (slideFrames.isNotEmpty) 'slideFrames': slideFrames,
-      });
-    });
-    if (path == null) throw StateError('The renderer did not return a video.');
-    return path;
+    final palette = OutputPalette(dark: project.darkOutput);
+    return _exportPlan(
+      RenderPlan(
+        template: project.template,
+        clips: clips,
+        overlays: overlays,
+        posters: starts,
+        endPosters: ends,
+        backgroundColor: palette.surface.toARGB32(),
+        progressColor: palette.progress.toARGB32(),
+        slideSeconds: project.slideSeconds,
+        clipAudioVolume: project.clipAudioVolume,
+        introSeconds: introFrames.isEmpty ? 0 : project.sheetIntroSeconds,
+        introFrames: introFrames,
+        slideFrames: slideFrames,
+      ),
+      project.music,
+      generation,
+    );
   }
 
   Future<String> exportFeed({
@@ -113,6 +104,8 @@ class NativeRenderer {
     required List<List<String>> frames,
     required List<double> transitions,
     List<double>? overlayDurations,
+    String template = 'tiktok-feed',
+    double clipAudioVolume = 0,
     MusicTrack? music,
   }) async {
     final generation = ++_generation;
@@ -126,29 +119,64 @@ class NativeRenderer {
       final source = await _source(clip);
       sources.add({...c, ...source, 'duration': c['duration']});
       posters.add(await poster(clip));
-      if (generation != _generation) {
-        throw PlatformException(code: 'CANCELLED', message: 'Export cancelled');
-      }
+      _checkGeneration(generation);
     }
-    final path = await MediaPreparationQueue.run(() {
-      if (generation != _generation) {
-        throw PlatformException(code: 'CANCELLED', message: 'Export cancelled');
+    return _exportPlan(
+      RenderPlan(
+        template: template,
+        clips: sources,
+        overlays: overlays,
+        posters: posters,
+        endPosters: posters,
+        sceneFrames: frames,
+        transitions: transitions,
+        overlayDurations: overlayDurations,
+        clipAudioVolume: clipAudioVolume,
+      ),
+      music,
+      generation,
+    );
+  }
+
+  Future<String> _exportPlan(
+    RenderPlan plan,
+    MusicTrack? music,
+    int generation,
+  ) async {
+    final path = await MediaPreparationQueue.run(() async {
+      _checkGeneration(generation);
+      var musicSourceMs = 0;
+      if (music != null) {
+        final Map<String, dynamic> info;
+        try {
+          info = await inspect(music.path);
+        } on PlatformException {
+          if (!await File(music.path).exists()) {
+            throw const FormatException(
+              'The music file is missing. Replace or remove it in Audio.',
+            );
+          }
+          rethrow;
+        }
+        if (info['hasAudio'] != true) {
+          throw const FormatException('The selected file has no audio track');
+        }
+        musicSourceMs = ((info['duration'] as num) * 1000).truncate();
       }
-      return channel.invokeMethod<String>('export', {
-        'template': 'tiktok-feed',
-        'clips': sources,
-        'overlays': overlays,
-        'posters': posters,
-        'endPosters': posters,
-        'layout': TemplateLayout.native,
-        'sceneFrames': frames,
-        'transitions': transitions,
-        if (overlayDurations != null) 'overlayDurations': overlayDurations,
-        'music': music?.toJson(),
-      });
+      _checkGeneration(generation);
+      return channel.invokeMethod<String>(
+        'export',
+        plan.toChannel(music: music, musicSourceMs: musicSourceMs),
+      );
     });
     if (path == null) throw StateError('The renderer did not return a video.');
     return path;
+  }
+
+  void _checkGeneration(int generation) {
+    if (generation != _generation) {
+      throw PlatformException(code: 'CANCELLED', message: 'Export cancelled');
+    }
   }
 
   Future<void> cancel() {

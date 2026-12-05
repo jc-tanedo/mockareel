@@ -2,16 +2,14 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import '../model/project.dart';
 import 'editor_section_card.dart';
-import 'editor_workspace.dart';
+import 'clip_strip.dart';
 
 class FeedPostsEditor extends StatelessWidget {
   final ReelProject project;
   final int selectedIndex;
-  final int postTool;
   final bool busy;
   final VoidCallback onPickMedia;
   final ValueChanged<int> onSelectPost;
-  final ValueChanged<int> onSelectTool;
   final VoidCallback onRemovePost;
   final ValueChanged<int> onMovePost;
   final ValueChanged<ReelClip> onPickAvatar;
@@ -21,11 +19,9 @@ class FeedPostsEditor extends StatelessWidget {
     super.key,
     required this.project,
     required this.selectedIndex,
-    required this.postTool,
     required this.busy,
     required this.onPickMedia,
     required this.onSelectPost,
-    required this.onSelectTool,
     required this.onRemovePost,
     required this.onMovePost,
     required this.onPickAvatar,
@@ -80,11 +76,11 @@ class FeedPostsEditor extends StatelessWidget {
     },
   );
 
-  List<Widget> _postFields(BuildContext context, ReelClip c) {
+  List<Widget> _postFields(BuildContext context, ReelClip c, int tool) {
     final colors = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final post = c.post;
-    return switch (postTool) {
+    return switch (tool) {
       0 => [
         _field('Username', post.username, (v) => post.username = v, max: 40),
         Row(
@@ -220,8 +216,9 @@ class FeedPostsEditor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final textTheme = theme.textTheme;
     return Column(
       children: [
         Padding(
@@ -236,7 +233,13 @@ class FeedPostsEditor extends StatelessWidget {
                   ),
                 ),
               ),
-              TextButton.icon(
+              if (project.clips.isNotEmpty)
+                IconButton(
+                  onPressed: busy ? null : onRemovePost,
+                  tooltip: 'Remove post',
+                  icon: const Icon(Icons.delete_outline),
+                ),
+              FilledButton.tonalIcon(
                 onPressed: busy ? null : onPickMedia,
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('Add media'),
@@ -244,111 +247,43 @@ class FeedPostsEditor extends StatelessWidget {
             ],
           ),
         ),
-        if (project.clips.isNotEmpty) ...[
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: DropdownButtonFormField<int>(
-                    key: ValueKey(
-                      'select-$selectedIndex-${project.clips.length}',
-                    ),
-                    initialValue: selectedIndex,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Selected post',
-                      isDense: true,
-                    ),
-                    items: [
-                      for (var i = 0; i < project.clips.length; i++)
-                        DropdownMenuItem(
-                          value: i,
-                          child: Text(
-                            '${i + 1}. ${project.clips[i].name}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                    ],
-                    onChanged: (i) {
-                      if (i != null) onSelectPost(i);
-                    },
-                  ),
-                ),
-                const SizedBox(width: 8),
-                TextButton.icon(
-                  onPressed: busy ? null : onRemovePost,
-                  icon: const Icon(Icons.delete_outline, size: 18),
-                  label: const Text('Remove post'),
-                ),
-              ],
-            ),
-          ),
-          InspectorTabs(
-            labels: const ['Identity', 'Caption', 'Stats', 'Timing & frame'],
-            selected: postTool,
-            onSelected: onSelectTool,
-          ),
+        if (project.clips.isNotEmpty)
           Expanded(
-            child: ListView(
-              key: ValueKey(
-                'post-${project.clips[selectedIndex].id}-tool-$postTool',
-              ),
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-              children: _postFields(context, project.clips[selectedIndex]),
-            ),
-          ),
-        ] else
-          Expanded(
-            child: Center(
-              child: SingleChildScrollView(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 60,
-                        height: 60,
-                        decoration: BoxDecoration(
-                          color: colors.secondaryContainer,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          Icons.swipe_up_outlined,
-                          size: 30,
-                          color: colors.onSecondaryContainer,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'One post per photo or video',
-                        style: textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Add your media, then edit the poster, '
-                        'caption and counts for each post.',
-                        textAlign: TextAlign.center,
-                        style: textTheme.bodySmall?.copyWith(
-                          color: colors.onSurfaceVariant,
-                          height: 1.5,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      FilledButton.icon(
-                        onPressed: busy ? null : onPickMedia,
-                        icon: const Icon(Icons.add),
-                        label: const Text('Add photos & videos'),
-                      ),
-                    ],
+            child: KeyedSubtree(
+              key: ValueKey(project.clips[selectedIndex].id),
+              child: ListView(
+                key: const ValueKey('feed-clip-controls'),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                children: [
+                  ClipStrip(
+                    project: project,
+                    selectedIndex: selectedIndex,
+                    onSelectClip: onSelectPost,
                   ),
-                ),
+                  ..._postFields(context, project.clips[selectedIndex], 3),
+                  for (final (tool, title) in [
+                    (0, 'Post identity'),
+                    (1, 'Caption'),
+                    (2, 'Post stats'),
+                  ])
+                    ExpansionTile(
+                      key: ValueKey((project.clips[selectedIndex].id, tool)),
+                      tilePadding: EdgeInsets.zero,
+                      title: Text(title),
+                      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: _postFields(
+                        context,
+                        project.clips[selectedIndex],
+                        tool,
+                      ),
+                    ),
+                ],
               ),
             ),
+          )
+        else
+          const Expanded(
+            child: Center(child: Text('One post per photo or video')),
           ),
       ],
     );

@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:typed_data';
 import 'home_apps.dart';
 import 'm3_motion.dart';
 
@@ -80,5 +81,29 @@ abstract final class AppWindowMotion {
       iconPressScale: iconPressScale,
       iconRippleProgress: iconRippleProgress,
     );
+  }
+
+  static Float32List nativeFrames({
+    required HomeIconPosition icon,
+    required bool opening,
+    required double hold,
+    required double duration,
+  }) {
+    final count = (duration * M3Motion.exportFps).ceil();
+    final frames = Float32List((count + 1) * 3);
+    for (var i = 0; i <= count; i++) {
+      final pose = at(
+        icon: icon,
+        opening: opening,
+        elapsed: i == count ? duration : i / M3Motion.exportFps,
+        hold: hold,
+      );
+      frames.setAll(i * 3, [
+        max(pose.width / 360, pose.height / 640),
+        2 * (pose.left + pose.width / 2) / 360 - 1,
+        1 - 2 * (pose.top + pose.height / 2) / 640,
+      ]);
+    }
+    return frames;
   }
 }

@@ -18,6 +18,21 @@ void main() {
       );
 
   test(
+    'export retains prepared scenes after the preview cache evicts them',
+    () async {
+      final export = OrbitExportScenes();
+      final first = await writeScene('export-first');
+      final scene = await export.load(first.path);
+      for (var i = 0; i < 5; i++) {
+        await export.load((await writeScene('export-$i')).path);
+      }
+
+      expect(OrbitSceneLoader.cached(first.path), isNull);
+      expect(export.sceneFor(first.path), same(scene));
+    },
+  );
+
+  test(
     'concurrent reads share a load and the four newest scenes stay cached',
     () async {
       final first = await writeScene('first');

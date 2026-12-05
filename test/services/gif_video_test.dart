@@ -140,7 +140,12 @@ void main() {
           },
         );
         try {
-          final first = await service.video(clip);
+          final results = await Future.wait([
+            service.video(clip),
+            service.video(clip),
+          ]);
+          final first = results.first;
+          expect(results.last, first);
           expect(await File(first).exists(), isTrue);
           expect(await Directory(scratch!).exists(), isFalse);
           expect(await service.video(clip), first);

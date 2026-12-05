@@ -8,6 +8,57 @@ class OrbitWallPlacement {
   final Random _random;
   OrbitWallPlacement([Random? random]) : _random = random ?? Random();
 
+  final _checkedPlacement = Expando<String>();
+  String _placementKey(List<ReelClip> clips, int index) {
+    final media = clips[index].streetview;
+    final prevWall = index > 0 && samePin(clips[index - 1].streetview, media)
+        ? clips[index - 1].streetview.wallId
+        : null;
+    final earlierMatch =
+        media.wallId != null &&
+        clips
+            .take(index)
+            .any(
+              (other) =>
+                  samePin(other.streetview, media) &&
+                  other.streetview.wallId == media.wallId,
+            );
+    return '${media.mapPath}|${media.locationId}|${media.place.latitude}|${media.place.longitude}|${media.wallId}|$prevWall|$earlierMatch';
+  }
+
+  Future<bool> prepare(
+    List<ReelClip> clips, {
+    required Future<OrbitScene> Function(String) load,
+    required bool Function() isCurrent,
+  }) async {
+    var changed = false;
+    final snapshot = List.of(clips);
+    for (var i = 0; i < snapshot.length; i++) {
+      final clip = snapshot[i];
+      final liveIndex = clips.indexOf(clip);
+      if (liveIndex < 0) continue;
+      final path = clip.streetview.mapPath;
+      if (path == null) continue;
+      final source = _placementKey(clips, liveIndex);
+      if (_checkedPlacement[clip] == source) continue;
+      final OrbitScene scene;
+      try {
+        scene = await load(path);
+      } catch (_) {
+        // The location card reports unreadable captures and offers replacement.
+        continue;
+      }
+      if (!isCurrent()) return false;
+      final index = clips.indexOf(clip);
+      if (index < 0 || clip.streetview.mapPath != path) continue;
+      final afterLoadSource = _placementKey(clips, index);
+      if (_checkedPlacement[clip] == afterLoadSource) continue;
+      changed = choose(clip, clips, scene) || changed;
+      _checkedPlacement[clip] = _placementKey(clips, index);
+    }
+    return changed;
+  }
+
   static bool samePin(StreetviewMedia a, StreetviewMedia b) {
     final pins = OrbitDolly.pinOffset(a.place, b.place);
     final sameCoords = pins != null && pins.distance < 1;
@@ -26,6 +77,67 @@ class OrbitWallPlacement {
       changed = choose(clip, clips, scene) || changed;
     }
     return changed;
+  }
+
+  bool select(
+    ReelClip clip,
+    List<ReelClip> clips,
+    OrbitScene scene,
+    String wallId,
+  ) {
+    final previous = clip.streetview.wallId;
+    if (previous == wallId || !scene.walls.containsKey(wallId)) return false;
+    clip.streetview.wallId = wallId;
+    clip.streetview.visitedWalls = {
+      ...clip.streetview.visitedWalls.where(scene.walls.containsKey),
+      wallId,
+    }.toList();
+    _resolveSiblingWallCollisions(clips, clip, previous, scene);
+    return true;
+  }
+
+  bool shuffle(ReelClip clip, List<ReelClip> clips, OrbitScene scene) {
+    final previous = clip.streetview.wallId;
+    if (!choose(clip, clips, scene, shuffle: true)) return false;
+    _resolveSiblingWallCollisions(clips, clip, previous, scene);
+    return true;
+  }
+
+  void _resolveSiblingWallCollisions(
+    List<ReelClip> clips,
+    ReelClip clip,
+    String? previous,
+    OrbitScene scene,
+  ) {
+    if (scene.walls.length < 2) return;
+    for (var i = 0; i < clips.length; i++) {
+      final sibling = clips[i];
+      if (sibling == clip ||
+          !samePin(clip.streetview, sibling.streetview) ||
+          sibling.streetview.wallId != clip.streetview.wallId) {
+        continue;
+      }
+      final prevMatch =
+          i > 0 &&
+          samePin(clips[i - 1].streetview, sibling.streetview) &&
+          clips[i - 1].streetview.wallId == previous;
+      final nextMatch =
+          i + 1 < clips.length &&
+          samePin(clips[i + 1].streetview, sibling.streetview) &&
+          clips[i + 1].streetview.wallId == previous;
+      if (previous != null &&
+          scene.walls.containsKey(previous) &&
+          !prevMatch &&
+          !nextMatch) {
+        sibling.streetview.wallId = previous;
+        sibling.streetview.visitedWalls = {
+          ...sibling.streetview.visitedWalls.where(scene.walls.containsKey),
+          previous,
+        }.toList();
+      } else {
+        choose(sibling, clips, scene);
+      }
+    }
   }
 
   bool choose(

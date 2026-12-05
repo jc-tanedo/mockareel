@@ -35,31 +35,4 @@ internal data class M3Spring(
 
 internal object M3Motion {
     const val EXPORT_FPS = 60
-
-    val fastSpatial = M3Spring(0.6, 800.0, 0.35)
-    val defaultSpatial = M3Spring(0.8, 380.0, 0.50)
-    val slowSpatial = M3Spring(0.8, 200.0, 0.65)
-
-    val fastEffects = M3Spring(1.0, 3800.0, 0.15)
-    val defaultEffects = M3Spring(1.0, 1600.0, 0.25)
-    val slowEffects = M3Spring(1.0, 800.0, 0.35)
-
-    fun cameraEase(t: Double): Double {
-        val u = if (t.isFinite()) t.coerceIn(0.0, 1.0) else 0.0
-        return u * u * (3.0 - 2.0 * u)
-    }
-
-    fun quantize(elapsed: Double, duration: Double): Double =
-        min(
-            max(0, (elapsed * EXPORT_FPS).roundToInt()),
-            max(0, ceil(duration * EXPORT_FPS).toInt() - 1)
-        ) / EXPORT_FPS.toDouble()
-
-    fun lerp(a: Double, b: Double, t: Double): Double = a + (b - a) * t
-
-    fun fadeThroughOut(u: Double): Double =
-        (1.0 - fastEffects.eval((u / 0.35).coerceIn(0.0, 1.0))).coerceIn(0.0, 1.0)
-
-    fun fadeThroughIn(u: Double): Double =
-        defaultEffects.eval(((u - 0.35) / 0.65).coerceIn(0.0, 1.0)).coerceIn(0.0, 1.0)
 }

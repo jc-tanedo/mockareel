@@ -1,27 +1,23 @@
-import 'dart:math';
 import 'package:flutter/material.dart';
-import '../features/streetview_3d/model/orbit_scene.dart';
 import '../model/project.dart';
 import '../services/project_store.dart';
 import 'audio_editor.dart';
-import 'maps_export_panel.dart';
+import 'creation_steps.dart';
 import 'maps_place_editor.dart';
 import 'maps_timeline_editor.dart';
 import 'place_form_controllers.dart';
 
 class MapsEditorInspector extends StatelessWidget {
-  final int tab;
+  final EditorSection section;
   final ReelProject project;
   final ProjectStore store;
   final bool importing;
   final int selectedIndex;
-  final int placeTool;
-  final int timelineTool;
+  final bool prioritizeHeader;
+  final int locationToolRequest;
   final bool useApiHeaders;
   final String apiKey;
   final PlaceFormControllers formControllers;
-  final ValueChanged<int> onSelectPlaceTool;
-  final ValueChanged<int> onSelectTimelineTool;
   final ValueChanged<int> onSelectClip;
   final ValueChanged<int> onRemoveClip;
   final void Function(int index, int delta) onMoveClip;
@@ -32,28 +28,22 @@ class MapsEditorInspector extends StatelessWidget {
   final ValueChanged<int?> onGoToPlaceHeader;
   final VoidCallback onPickMedia;
   final VoidCallback onPickMusic;
-  final VoidCallback onExport;
-  final ValueChanged<bool> onExportPng;
-  final VoidCallback onBackup;
   final VoidCallback onSettings;
   final VoidCallback onChanged;
   final VoidCallback onPreviewUpdated;
-  final ValueChanged<OrbitScene> onShuffleWall;
 
   const MapsEditorInspector({
     super.key,
-    required this.tab,
+    required this.section,
     required this.project,
     required this.store,
     required this.importing,
     required this.selectedIndex,
-    required this.placeTool,
-    required this.timelineTool,
+    required this.prioritizeHeader,
+    required this.locationToolRequest,
     required this.useApiHeaders,
     required this.apiKey,
     required this.formControllers,
-    required this.onSelectPlaceTool,
-    required this.onSelectTimelineTool,
     required this.onSelectClip,
     required this.onRemoveClip,
     required this.onMoveClip,
@@ -64,16 +54,12 @@ class MapsEditorInspector extends StatelessWidget {
     required this.onGoToPlaceHeader,
     required this.onPickMedia,
     required this.onPickMusic,
-    required this.onExport,
-    required this.onExportPng,
-    required this.onBackup,
     required this.onSettings,
     required this.onChanged,
     required this.onPreviewUpdated,
-    required this.onShuffleWall,
   });
 
-  Widget _addMediaButton() => OutlinedButton.icon(
+  Widget _addMediaButton() => FilledButton.icon(
     onPressed: importing ? null : onPickMedia,
     icon: importing
         ? const SizedBox(
@@ -82,25 +68,19 @@ class MapsEditorInspector extends StatelessWidget {
             child: CircularProgressIndicator(strokeWidth: 2),
           )
         : const Icon(Icons.add_photo_alternate_outlined),
-    label: Text(importing ? 'Importing media…' : 'Add photos & videos'),
+    label: Text(importing ? 'Importing media…' : 'Add media'),
   );
 
   @override
   Widget build(BuildContext context) {
     final addMedia = _addMediaButton();
-    return switch (tab) {
-      0 => MapsPlaceEditor(
-        onSettings: onSettings,
+    return switch (section) {
+      EditorSection.scene => MapsPlaceEditor(
         project: project,
-        placeTool: placeTool,
+        prioritizeHeader: prioritizeHeader,
         importing: importing,
         useApiHeaders: useApiHeaders,
         apiKey: apiKey,
-        store: store,
-        selectedClipIndex: selectedIndex.clamp(
-          0,
-          max(0, project.clips.length - 1),
-        ),
         nameController: formControllers.name,
         categoryController: formControllers.category,
         addressController: formControllers.address,
@@ -109,56 +89,34 @@ class MapsEditorInspector extends StatelessWidget {
         reviewsController: formControllers.reviews,
         priceController: formControllers.price,
         hoursController: formControllers.hours,
-        onSelectPlaceTool: onSelectPlaceTool,
         onFindPlace: onFindPlace,
         onLoadMap: onLoadMap,
         onUploadMap: onUploadMap,
         onGoToTimeline: onGoToTimeline,
-        clipStrip: MapsTimelineEditor.buildClipStrip(
-          context: context,
-          project: project,
-          selectedIndex: selectedIndex,
-          onSelectClip: onSelectClip,
-        ),
-        addMediaButton: addMedia,
         onChanged: onChanged,
         onPreviewUpdated: onPreviewUpdated,
       ),
-      1 => MapsTimelineEditor(
-        onEditLocation: () => onGoToPlaceHeader(
-          project.streetview.locationFor(project.clips[selectedIndex]) == null
-              ? null
-              : selectedIndex,
-        ),
+      EditorSection.clips => MapsTimelineEditor(
+        onEditLocation: () => onGoToPlaceHeader(selectedIndex),
         onSettings: onSettings,
         project: project,
         selectedIndex: selectedIndex,
-        timelineTool: timelineTool,
+        locationToolRequest: locationToolRequest,
         importing: importing,
         store: store,
         onPickMedia: onPickMedia,
         addMediaButton: addMedia,
         onSelectClip: onSelectClip,
-        onSelectTool: onSelectTimelineTool,
         onRemoveClip: onRemoveClip,
         onMoveClip: onMoveClip,
         onChanged: onChanged,
         onPreviewUpdated: onPreviewUpdated,
-        onShuffleWall: onShuffleWall,
       ),
-      3 => AudioEditor(
+      EditorSection.audio => AudioEditor(
         project: project,
         importing: importing,
         onPick: onPickMusic,
         onChanged: onChanged,
-      ),
-      _ => MapsExportPanel(
-        project: project,
-        importing: importing,
-        onExport: onExport,
-        onExportPng: onExportPng,
-        onBackup: onBackup,
-        onSetupHeader: onGoToPlaceHeader,
       ),
     };
   }

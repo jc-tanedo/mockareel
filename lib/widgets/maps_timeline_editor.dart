@@ -1,12 +1,9 @@
 import 'package:flutter/material.dart';
-import '../features/streetview_3d/model/orbit_scene.dart';
 import '../features/streetview_3d/presentation/orbit_location_picker.dart';
-import '../features/streetview_3d/presentation/orbit_map.dart';
 import '../model/project.dart';
 import '../services/project_store.dart';
 import 'clip_strip.dart';
 import 'editor_section_card.dart';
-import 'editor_workspace.dart';
 import 'empty_placeholder.dart';
 import 'streetview_inspector.dart';
 
@@ -15,38 +12,34 @@ export 'clip_strip.dart';
 class MapsTimelineEditor extends StatelessWidget {
   final ReelProject project;
   final int selectedIndex;
-  final int timelineTool;
+  final int locationToolRequest;
   final bool importing;
   final ProjectStore store;
   final VoidCallback onPickMedia;
   final Widget addMediaButton;
   final ValueChanged<int> onSelectClip;
-  final ValueChanged<int> onSelectTool;
   final ValueChanged<int> onRemoveClip;
   final void Function(int index, int delta) onMoveClip;
   final VoidCallback onSettings, onEditLocation;
   final VoidCallback onChanged;
   final VoidCallback onPreviewUpdated;
-  final ValueChanged<OrbitScene> onShuffleWall;
 
   const MapsTimelineEditor({
     super.key,
     required this.project,
     required this.selectedIndex,
-    required this.timelineTool,
+    required this.locationToolRequest,
     required this.importing,
     required this.store,
     required this.onPickMedia,
     required this.addMediaButton,
     required this.onSelectClip,
-    required this.onSelectTool,
     required this.onRemoveClip,
     required this.onMoveClip,
     required this.onSettings,
     required this.onEditLocation,
     required this.onChanged,
     required this.onPreviewUpdated,
-    required this.onShuffleWall,
   });
 
   Widget _framingControl(
@@ -144,143 +137,161 @@ class MapsTimelineEditor extends StatelessWidget {
     final clip = project.clips[index];
     return EditorSectionCard(
       key: ValueKey(clip.id),
-      title: Text(timelineTool == 0 ? 'Media timing' : 'Media framing'),
+      title: const Text('Timing & framing'),
       children: [
-        if (timelineTool == 0) ...[
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Duration · '
-                  '${clip.duration.toStringAsFixed(clip.isGif ? 2 : 1)}s',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Duration · '
+                '${clip.duration.toStringAsFixed(clip.isGif ? 2 : 1)}s',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-              IconButton(
-                tooltip: 'Move clip earlier',
-                onPressed: index == 0 ? null : () => onMoveClip(index, -1),
-                icon: const Icon(Icons.chevron_left, size: 18),
-              ),
-              IconButton(
-                tooltip: 'Move clip later',
-                onPressed: index == project.clips.length - 1
-                    ? null
-                    : () => onMoveClip(index, 1),
-                icon: const Icon(Icons.chevron_right, size: 18),
-              ),
-            ],
+            ),
+            IconButton(
+              tooltip: 'Move clip earlier',
+              onPressed: index == 0 ? null : () => onMoveClip(index, -1),
+              icon: const Icon(Icons.chevron_left, size: 18),
+            ),
+            IconButton(
+              tooltip: 'Move clip later',
+              onPressed: index == project.clips.length - 1
+                  ? null
+                  : () => onMoveClip(index, 1),
+              icon: const Icon(Icons.chevron_right, size: 18),
+            ),
+          ],
+        ),
+        Slider(
+          value: clip.duration,
+          min: clip.minDuration,
+          max: clip.maxDuration,
+          onChanged: (v) {
+            clip.duration = v;
+            clip.normalize();
+            onChanged();
+          },
+        ),
+        if (clip.isGif)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Loop GIF'),
+            subtitle: const Text(
+              'Repeat the animation to fill the clip duration',
+            ),
+            value: clip.loopGif,
+            onChanged: (v) {
+              clip.setGifLoop(v);
+              onChanged();
+            },
+          ),
+        if (clip.isTimed && clip.maxTrimStart > .001) ...[
+          Text(
+            'Start at '
+            '${clip.trimStart.toStringAsFixed(clip.isGif ? 2 : 1)}s of '
+            '${clip.sourceDuration.toStringAsFixed(clip.isGif ? 2 : 1)}s',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
           Slider(
-            value: clip.duration,
-            min: clip.minDuration,
-            max: clip.maxDuration,
+            value: clip.trimStart,
+            max: clip.maxTrimStart,
             onChanged: (v) {
-              clip.duration = v;
+              clip.trimStart = v;
               clip.normalize();
               onChanged();
             },
           ),
-          if (clip.isGif)
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Loop GIF'),
-              subtitle: const Text(
-                'Repeat the animation to fill the clip duration',
+        ],
+        TextFormField(
+          key: ValueKey('caption-${clip.id}'),
+          initialValue: clip.caption,
+          maxLength: 120,
+          decoration: const InputDecoration(
+            labelText: 'Caption (optional)',
+            counterText: '',
+          ),
+          onChanged: (v) {
+            clip.caption = v;
+            onChanged();
+          },
+        ),
+        Column(
+          children: [
+            if (!project.isStreetview)
+              _framingControl(
+                'Card width',
+                clip.cardWidth,
+                .45,
+                1,
+                '${(clip.cardWidth * 328).round()} px',
+                (v) {
+                  clip.cardWidth = v;
+                  onChanged();
+                },
               ),
-              value: clip.loopGif,
-              onChanged: (v) {
-                clip.setGifLoop(v);
+            if (!project.isStreetview)
+              _framingControl(
+                'Card height',
+                clip.cardHeight,
+                .55,
+                1,
+                '${(clip.cardHeight * 250).round()} px',
+                (v) {
+                  clip.cardHeight = v;
+                  onChanged();
+                },
+              ),
+            _framingControl(
+              'Zoom',
+              clip.zoom,
+              1,
+              3,
+              '${clip.zoom.toStringAsFixed(2)}×',
+              (v) {
+                clip.zoom = v;
                 onChanged();
               },
             ),
-          if (clip.isTimed && clip.maxTrimStart > .001) ...[
-            Text(
-              'Start at '
-              '${clip.trimStart.toStringAsFixed(clip.isGif ? 2 : 1)}s of '
-              '${clip.sourceDuration.toStringAsFixed(clip.isGif ? 2 : 1)}s',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-            Slider(
-              value: clip.trimStart,
-              max: clip.maxTrimStart,
-              onChanged: (v) {
-                clip.trimStart = v;
-                clip.normalize();
+            _framingControl(
+              'Horizontal crop',
+              clip.panX,
+              -1,
+              1,
+              '${(clip.panX * 100).round()}%',
+              (v) {
+                clip.panX = v;
                 onChanged();
               },
             ),
           ],
-          TextFormField(
-            key: ValueKey('caption-${clip.id}'),
-            initialValue: clip.caption,
-            maxLength: 120,
-            decoration: const InputDecoration(
-              labelText: 'Caption (optional)',
-              counterText: '',
-            ),
-            onChanged: (v) {
-              clip.caption = v;
-              onChanged();
-            },
-          ),
-        ],
-        if (timelineTool == 1)
-          Column(
-            children: [
-              if (!project.isStreetview)
-                _framingControl(
-                  'Card width',
-                  clip.cardWidth,
-                  .45,
-                  1,
-                  '${(clip.cardWidth * 328).round()} px',
-                  (v) {
-                    clip.cardWidth = v;
-                    onChanged();
-                  },
-                ),
-              if (!project.isStreetview)
-                _framingControl(
-                  'Card height',
-                  clip.cardHeight,
-                  .55,
-                  1,
-                  '${(clip.cardHeight * 250).round()} px',
-                  (v) {
-                    clip.cardHeight = v;
-                    onChanged();
-                  },
-                ),
-              _framingControl(
-                'Zoom',
-                clip.zoom,
-                1,
-                3,
-                '${clip.zoom.toStringAsFixed(2)}×',
-                (v) {
-                  clip.zoom = v;
-                  onChanged();
-                },
-              ),
-              _framingControl(
-                'Horizontal crop',
-                clip.panX,
-                -1,
-                1,
-                '${(clip.panX * 100).round()}%',
-                (v) {
-                  clip.panX = v;
-                  onChanged();
-                },
-              ),
-            ],
-          ),
+        ),
       ],
     );
   }
+
+  Widget _clipTools(BuildContext context) => ExpansionTile(
+    key: ValueKey((project.clips[selectedIndex].id, locationToolRequest)),
+    initiallyExpanded: locationToolRequest > 0,
+    title: const Text('Clip tools'),
+    tilePadding: EdgeInsets.zero,
+    expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (project.isStreetview)
+        StreetviewInspector(
+          onSettings: onSettings,
+          key: ValueKey(project.clips[selectedIndex].id),
+          project: project,
+          clip: project.clips[selectedIndex],
+          store: store,
+          onChanged: onChanged,
+        )
+      else
+        _motionInspector(context),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -330,11 +341,12 @@ class MapsTimelineEditor extends StatelessWidget {
                             ),
                           ),
                   ),
-                  TextButton.icon(
-                    onPressed: importing ? null : onPickMedia,
-                    icon: const Icon(Icons.add, size: 17),
-                    label: Text(importing ? 'Importing…' : 'Add media'),
-                  ),
+                  if (project.clips.isNotEmpty)
+                    TextButton.icon(
+                      onPressed: importing ? null : onPickMedia,
+                      icon: const Icon(Icons.add, size: 17),
+                      label: Text(importing ? 'Importing…' : 'Add media'),
+                    ),
                 ],
               ),
             ),
@@ -349,30 +361,9 @@ class MapsTimelineEditor extends StatelessWidget {
                     onSelectClip: onSelectClip,
                   ),
                 ),
-              Row(
-                children: [
-                  Expanded(
-                    child: InspectorTabs(
-                      labels: const ['Timing', 'Frame', 'Motion'],
-                      selected: timelineTool,
-                      onSelected: onSelectTool,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Remove clip ${selectedIndex + 1}',
-                    icon: Icon(
-                      Icons.delete_outline,
-                      size: 19,
-                      color: colors.onSurfaceVariant,
-                    ),
-                    onPressed: () => onRemoveClip(selectedIndex),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-              ),
               Expanded(
                 child: ListView(
-                  key: ValueKey('timeline-inspector-$timelineTool'),
+                  key: ValueKey('timeline-inspector-$locationToolRequest'),
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
                   children: [
                     if (project.isStreetview3d &&
@@ -405,55 +396,22 @@ class MapsTimelineEditor extends StatelessWidget {
                           ],
                         ),
                       ),
-                    if (project.isStreetview3d)
-                      OrbitSceneBuilder(
-                        path: project.clips[selectedIndex].streetview.mapPath,
-                        builder: (scene, failed) {
-                          final media = project.clips[selectedIndex].streetview;
-                          final count = scene?.walls.length ?? 0;
-                          return ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(
-                              count == 1
-                                  ? 'Only one suitable wall'
-                                  : count == 0
-                                  ? 'Media at pin'
-                                  : '$count suitable walls',
-                            ),
-                            subtitle: Text(
-                              scene?.describeWall(media.wallId) ??
-                                  (failed
-                                      ? 'Could not read the saved geometry.'
-                                      : media.mapPath == null
-                                      ? 'Choose a pin with 3D geometry to place this clip.'
-                                      : 'Checking geometry…'),
-                            ),
-                            trailing: count > 1
-                                ? TextButton.icon(
-                                    icon: const Icon(Icons.shuffle),
-                                    label: const Text('Shuffle wall'),
-                                    onPressed: () => onShuffleWall(scene!),
-                                  )
-                                : null,
-                          );
-                        },
+                    if (project.isStreetview &&
+                        project.clips[selectedIndex].streetview.mapPath == null)
+                      OutlinedButton.icon(
+                        onPressed: onEditLocation,
+                        icon: const Icon(Icons.location_on_outlined),
+                        label: const Text('Set location'),
                       ),
-                    if (timelineTool == 2 && project.isStreetview)
-                      StreetviewInspector(
-                        onSettings: onSettings,
-                        key: ValueKey(project.clips[selectedIndex].id),
-                        project: project,
-                        clip: project.clips[selectedIndex],
-                        store: store,
-                        onChanged: onChanged,
-                      )
-                    else if (timelineTool == 2)
-                      _motionInspector(context)
-                    else
-                      _clipCard(
-                        context,
-                        selectedIndex.clamp(0, project.clips.length - 1),
-                      ),
+                    if (locationToolRequest > 0) _clipTools(context),
+                    _clipCard(context, selectedIndex),
+                    if (locationToolRequest == 0) _clipTools(context),
+                    TextButton.icon(
+                      key: ValueKey('remove-clip-$selectedIndex'),
+                      icon: const Icon(Icons.delete_outline),
+                      label: const Text('Remove clip'),
+                      onPressed: () => onRemoveClip(selectedIndex),
+                    ),
                   ],
                 ),
               ),

@@ -5,27 +5,22 @@ import org.junit.Test
 
 class ScrollMotionTest {
     @Test fun incomingCardUsesM3DefaultSpatialAndSnapsToGalleryLeft() {
+        val scroll = ScrollMotion(M3Spring(.8, 380.0, .50))
         // Reference contract: two half-width cards, 1080p export, 8 logical-pixel gap.
-        assertEquals(516f, ScrollMotion.entryOffset(492f, 24f, 0.0, .35), .001f)
-        assertEquals(-7.2019f, ScrollMotion.entryOffset(492f, 24f, .175, .35), .001f)
-        assertEquals(0f, ScrollMotion.entryOffset(492f, 24f, .35, .35), .001f)
-        assertEquals(0f, ScrollMotion.entryOffset(492f, 24f, 1.56, .35), .001f)
-    }
-
-    @Test fun openingSheetMatchesFlutterSlowSpatialAtStartMidpointAndEnd() {
-        assertEquals(130f, SheetMotion.offset(0.0, 1.0), .001f)
-        assertEquals(-1.4072f, SheetMotion.offset(.5, 1.0), .001f)
-        assertEquals(0f, SheetMotion.offset(1.0, 1.0), .001f)
-        assertEquals(0f, SheetMotion.offset(0.0, 0.0), .001f)
-        // On the second scene, use global time so the opening never replays.
-        assertEquals(0f, SheetMotion.offset(3.5, 1.0), .001f)
+        assertEquals(516f, scroll.entryOffset(492f, 24f, 0.0, .35), .001f)
+        assertEquals(-7.2019f, scroll.entryOffset(492f, 24f, .175, .35), .001f)
+        assertEquals(0f, scroll.entryOffset(492f, 24f, .35, .35), .001f)
+        assertEquals(0f, scroll.entryOffset(492f, 24f, 1.56, .35), .001f)
     }
 
     @Test fun introTextureAndPngUseSame60FpsFrameDespiteMicrosecondRounding() {
-        assertEquals(1.0 / 60, SheetMotion.sampleTime(.016667, .65, 39), .000001)
-        assertEquals(38.0 / 60, SheetMotion.sampleTime(.649999, .65, 39), .000001)
-        assertEquals(14.0 / 60, SheetMotion.sampleTime(.249999, .65, 15), .000001)
-        assertEquals(1.2, SheetMotion.sampleTime(1.2, .65, 39), .000001)
+        val sheet = SheetMotion(.65, FloatArray(39) { it.toFloat() })
+        assertEquals(1, sheet.frame(.016667))
+        assertEquals(38, sheet.frame(.649999))
+        assertEquals(38f, sheet.offset(.649999), 0f)
+        assertEquals(-1, sheet.frame(1.2))
+        assertEquals(0f, sheet.offset(1.2), 0f)
+        assertEquals(14, SheetMotion(.65, FloatArray(15)).frame(.249999))
     }
 
     @Test fun trimmedOrConcatenatedInputTimestampsDoNotSkipTheEntryAnimation() {
@@ -37,17 +32,9 @@ class ScrollMotionTest {
         assertEquals(0.0, clock.elapsed(8_000_000), .000001)
     }
 
-    @Test fun feedSwipeSearchEnterAndUiShare60FpsFramesAndSettle() {
-        assertEquals(640f, FeedMotion.entry(0.0, .4), .001f)
-        assertEquals(-8.9326f, FeedMotion.entry(.2, .4), .001f)
-        assertEquals(0f, FeedMotion.entry(.4, .4), .001f)
-        assertEquals(0f, FeedMotion.entry(0.0, 0.0), .001f)
-        assertEquals(FeedMotion.entry(28.0 / 60, .48), FeedMotion.entry(.479, .48), .001f)
-        assertEquals(0.94f, FeedMotion.searchEnterScale(0.0, .28), .001f)
-        assertEquals(1.0f, FeedMotion.searchEnterScale(.28, .28), .001f)
+    @Test fun feedOverlayUsesNearestFrameAndHoldsTheLast() {
         assertEquals(1, FeedMotion.frame(.016667, 24))
         assertEquals(23, FeedMotion.frame(.399999, 24))
         assertEquals(-1, FeedMotion.frame(0.0, 0))
-        assertEquals(FeedMotion.entry(1.0 / 60, .4), FeedMotion.entry(.016667, .4), .001f)
     }
 }

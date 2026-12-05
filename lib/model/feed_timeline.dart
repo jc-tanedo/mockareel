@@ -42,8 +42,12 @@ abstract final class FeedTimeline {
     );
   }
 
-  static double postStart(ReelProject p, int index) =>
-      p.feed.introDuration + p.startOf(index);
+  static double postStart(ReelProject p, int index) => p.clips
+      .take(index)
+      .fold(
+        max(0.0, p.feed.introDuration),
+        (start, clip) => start + clip.duration,
+      );
 
   static double transition(ReelProject p, int index) =>
       index == 0 ? 0 : min(p.slideSeconds, p.clips[index].duration * .45);
@@ -53,10 +57,15 @@ abstract final class FeedTimeline {
       ? min(0.28, p.clips.first.duration * 0.35)
       : 0.0;
 
-  static double entry(ReelProject p, int index, double elapsed) {
-    final d = transition(p, index);
+  static double entry(ReelProject p, int index, double elapsed) =>
+      entryOffset(elapsed, transition(p, index));
+
+  static double entryOffset(double elapsed, double d) {
     if (d <= 0 || elapsed >= d) return 0;
     final q = M3Motion.quantize(elapsed, d);
     return 640.0 * (1.0 - M3Motion.defaultSpatial.at(q, d));
   }
+
+  static double searchEnterScale(double progress) =>
+      M3Motion.lerp(0.94, 1.0, M3Motion.defaultSpatial.eval(progress));
 }

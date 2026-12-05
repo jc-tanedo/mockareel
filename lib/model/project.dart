@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'feed.dart';
+import 'feed_timeline.dart';
 import 'ids.dart';
 import 'place_details.dart';
 import 'reel_clip.dart';
@@ -58,7 +59,7 @@ class StoryTag {
 
 class MusicTrack {
   String path, name;
-  double sourceDuration, trimStart, volume;
+  double sourceDuration, trimStart, volume, fadeOutSeconds;
   bool loop;
   MusicTrack({
     required this.path,
@@ -67,6 +68,7 @@ class MusicTrack {
     this.trimStart = 0,
     this.volume = .7,
     this.loop = true,
+    this.fadeOutSeconds = 0,
   }) {
     normalize();
   }
@@ -76,6 +78,9 @@ class MusicTrack {
         ? trimStart.clamp(0, max(0, sourceDuration - .1)).toDouble()
         : 0;
     volume = volume.isFinite ? volume.clamp(0, 1).toDouble() : .7;
+    fadeOutSeconds = fadeOutSeconds.isFinite
+        ? fadeOutSeconds.clamp(0, 5).toDouble()
+        : 0;
   }
 
   factory MusicTrack.fromJson(Map<String, dynamic> j) => MusicTrack(
@@ -85,6 +90,7 @@ class MusicTrack {
     trimStart: (j['trimStart'] as num?)?.toDouble() ?? 0,
     volume: (j['volume'] as num?)?.toDouble() ?? .7,
     loop: j['loop'] != false,
+    fadeOutSeconds: (j['fadeOutSeconds'] as num?)?.toDouble() ?? 0,
   );
   Map<String, dynamic> toJson() => {
     'path': path,
@@ -93,6 +99,7 @@ class MusicTrack {
     'trimStart': trimStart,
     'volume': volume,
     'loop': loop,
+    'fadeOutSeconds': fadeOutSeconds,
   };
 }
 
@@ -168,6 +175,7 @@ class ReelProject implements StreetviewJourney {
   final List<ReelClip> clips;
   final List<StoryTag> tags;
   MusicTrack? music;
+  double clipAudioVolume;
   DateTime updatedAt;
   ReelProject({
     String? id,
@@ -196,6 +204,7 @@ class ReelProject implements StreetviewJourney {
     List<ReelClip>? clips,
     List<StoryTag>? tags,
     this.music,
+    double clipAudioVolume = 0,
     DateTime? updatedAt,
   }) : storyChromeClose = storyChromeClose ?? (storyChrome ?? false),
        storyChromeText = storyChromeText ?? (storyChrome ?? false),
@@ -212,6 +221,9 @@ class ReelProject implements StreetviewJourney {
        slideSeconds = slideSeconds.isFinite
            ? slideSeconds.clamp(.15, .8).toDouble()
            : .48,
+       clipAudioVolume = clipAudioVolume.isFinite
+           ? clipAudioVolume.clamp(0, 1).toDouble()
+           : 0,
        id = id ?? newId(),
        place = place ?? PlaceDetails(),
        clips = clips ?? [],
@@ -229,26 +241,32 @@ class ReelProject implements StreetviewJourney {
     return clips.isEmpty ? null : clips.first;
   }
 
-  double get duration => isStreetview
-      ? StreetviewTimeline.duration(this)
-      : clips.fold(0, (sum, clip) => sum + clip.duration);
+  double get duration {
+    if (isFeed) return FeedTimeline.duration(this);
+    if (isStreetview) return StreetviewTimeline.duration(this);
+    return clips.fold(0, (sum, clip) => sum + clip.duration);
+  }
+
   int clipAt(double seconds) {
+    if (clips.isEmpty) return -1;
+    if (isFeed) return FeedTimeline.at(this, seconds).postIndex;
     if (isStreetview) {
-      return clips.isEmpty
-          ? -1
-          : StreetviewTimeline.at(this, seconds).mediaIndex;
+      return StreetviewTimeline.at(this, seconds).mediaIndex;
     }
     var end = 0.0;
     for (var i = 0; i < clips.length; i++) {
       end += clips[i].duration;
       if (seconds < end) return i;
     }
-    return clips.isEmpty ? -1 : clips.length - 1;
+    return clips.length - 1;
   }
 
-  double startOf(int index) => isStreetview
-      ? StreetviewTimeline.mediaStart(this, index)
-      : clips.take(index).fold(0, (sum, c) => sum + c.duration);
+  double startOf(int index) {
+    if (isFeed) return FeedTimeline.postStart(this, index);
+    if (isStreetview) return StreetviewTimeline.mediaStart(this, index);
+    return clips.take(index).fold(0, (sum, c) => sum + c.duration);
+  }
+
   factory ReelProject.fromJson(Map<String, dynamic> json) => ReelProject(
     id: json['id'] as String?,
     title: json['title'] as String? ?? 'My place reel',
@@ -283,6 +301,7 @@ class ReelProject implements StreetviewJourney {
     music: json['music'] == null
         ? null
         : MusicTrack.fromJson(Map<String, dynamic>.from(json['music'] as Map)),
+    clipAudioVolume: (json['clipAudioVolume'] as num?)?.toDouble() ?? 0,
     storyChromeClose:
         json['storyChromeClose'] as bool? ?? (json['storyChrome'] == true),
     storyChromeText:
@@ -321,6 +340,7 @@ class ReelProject implements StreetviewJourney {
     'storyBadge': storyBadge,
     'tags': tags.map((t) => t.toJson()).toList(),
     'music': music?.toJson(),
+    'clipAudioVolume': clipAudioVolume,
     'storyChrome': storyChrome,
     'storyChromeClose': storyChromeClose,
     'storyChromeText': storyChromeText,

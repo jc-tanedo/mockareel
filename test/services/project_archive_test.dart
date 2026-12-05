@@ -53,6 +53,32 @@ void main() {
     throw StateError('Fixture entry not found');
   }
 
+  test('version 2 archives restore ordered photo walk layers', () async {
+    final data = manifest();
+    final clip = (data['clips'] as List).single as Map;
+    (clip['streetview'] as Map)['walkLayers'] = [
+      'media/walk-0-0.png',
+      'media/walk-0-1.png',
+      'media/walk-0-2.png',
+    ];
+    final path = await backup(
+      data,
+      files: {
+        'media/a.jpg': [1, 2, 3],
+        for (var layer = 0; layer < 3; layer++)
+          'media/walk-0-$layer.png': [layer],
+      },
+    );
+
+    final restored = await store.importBackup(path);
+    final layers = restored.clips.single.streetview.walkLayers;
+    expect(await Future.wait(layers.map((p) => File(p).readAsBytes())), [
+      [0],
+      [1],
+      [2],
+    ]);
+  });
+
   test(
     'traversal paths are rejected without writing outside owned media',
     () async {

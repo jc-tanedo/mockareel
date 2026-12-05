@@ -1,27 +1,31 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../features/streetview_3d/data/open_orbit_map.dart';
+import '../features/streetview_3d/data/orbit_geometry.dart';
 import '../features/streetview_3d/data/orbit_location_defaults.dart';
 import '../features/streetview_3d/data/orbit_scene_loader.dart';
 import '../features/streetview_3d/model/orbit_scene.dart';
 import '../features/streetview_3d/model/orbit_wall_placement.dart';
 import '../features/streetview_3d/presentation/orbit_locations_editor.dart';
-import '../model/export_phase.dart';
+import '../features/streetview_3d/presentation/orbit_map.dart';
+import '../features/streetview_3d/presentation/orbit_wall_picker.dart';
 import '../model/project.dart';
 import '../model/streetview_timeline.dart';
 import '../model/template_layout.dart';
-import '../services/export_background_session.dart';
+import '../services/editor_session.dart';
+import '../services/export_runner.dart';
 import '../services/maps_export_pipeline.dart';
 import '../services/media_importer.dart';
 import '../services/native_renderer.dart';
 import '../services/project_store.dart';
-import '../services/place_coordinates.dart';
 import '../services/static_map.dart';
+import '../widgets/creation_steps.dart';
+import '../widgets/feed_export_panel.dart';
+import '../widgets/text_editor.dart';
 import '../widgets/maps_editor_scaffold.dart';
+import '../widgets/maps_editor_inspector.dart';
 import '../widgets/maps_key_dialog.dart';
 import '../widgets/offscreen_capture_stage.dart';
 import '../widgets/place_form_controllers.dart';
@@ -48,79 +52,62 @@ class _MapsEditorPageState extends State<MapsEditorPage>
   late final ProjectStore _store = widget.store ?? ProjectStore();
   final _renderer = NativeRenderer(), _captureKey = GlobalKey();
   final _form = PlaceFormControllers();
-  final _backgroundExport = ExportBackgroundSession();
-  ReelProject _project = ReelProject();
-  int _placeTool = 0, _timelineTool = 0, _tab = 0;
-  int _selected = 0, _captureIndex = 0, _editRevision = 0;
+  late final _exportRunner = ExportRunner(
+    onChanged: () {
+      if (mounted) setState(() {});
+    },
+    cancelNative: _renderer.cancel,
+  );
+  late final _session = EditorSession(
+    project: ReelProject(),
+    saveProject: _store.save,
+    onChanged: () {
+      if (mounted) setState(() {});
+    },
+    onSaveError: () => _toast('Could not save project. Check device storage.'),
+    beforeSave: _prepareWalls,
+  );
+  int get _selected => _session.selected;
+  set _selected(int value) => _session.selected = value;
+  ReelProject get _project => _session.project;
+  bool _prioritizeHeader = false;
+  int _locationToolRequest = 0;
+  EditorSection _section = EditorSection.clips;
+  int _captureIndex = 0;
   bool _ready = false,
       _importing = false,
-      _exporting = false,
-      _dirty = false,
-      _cancelled = false,
       _useApiHeaders = false,
       _captureSnapshot = false;
-  double? _progress, _capturePosition;
-  double _exportPosition = 0;
-  ExportPhase _exportPhase = ExportPhase.preparing;
+  double? _capturePosition;
   String _exportFormat = 'H.264 · 1080 × 1920 · 60 fps';
-  String _key = '', _status = '', _previewRevision = 'initial';
+  String _key = '', _storageStatus = '', _previewRevision = 'initial';
   String? _captureHeroPath;
+  OrbitExportScenes? _exportScenes;
   Map<String, String> _capturePosters = {};
-  Timer? _autosave;
   OrbitLocation? _location;
-  OrbitLocation? _fetchingGeometry;
+  late final _geometry = OrbitGeometry(
+    project: () => _project,
+    isActive: () => mounted && _ready,
+    fetchGeometry: (lat, lng) => widget.fetchGeometry(lat, lng),
+    writeMapAsset: _store.writeMapAsset,
+    fetchOverview: (place) async =>
+        _useApiHeaders && _key.isNotEmpty ? _fetchGoogleOverview(place) : null,
+    onProgress: () => setState(() {}),
+    onResolved: _markDirty,
+    onCaptured: _change,
+  );
   final _wallPlacement = OrbitWallPlacement();
-  final _checkedPlacement = Expando<String>();
-  String _placementKey(List<ReelClip> clips, int index) {
-    final media = clips[index].streetview;
-    final prevWall =
-        index > 0 &&
-            OrbitWallPlacement.samePin(clips[index - 1].streetview, media)
-        ? clips[index - 1].streetview.wallId
-        : null;
-    final earlierMatch =
-        media.wallId != null &&
-        clips
-            .take(index)
-            .any(
-              (other) =>
-                  OrbitWallPlacement.samePin(other.streetview, media) &&
-                  other.streetview.wallId == media.wallId,
-            );
-    return '${media.mapPath}|${media.locationId}|${media.place.latitude}|${media.place.longitude}|${media.wallId}|$prevWall|$earlierMatch';
-  }
-
   String? _wallPreviewRevision;
 
   Future<void> _prepareWalls() async {
     final project = _project;
     if (!project.isStreetview3d) return;
-    var changed = false;
-    final snapshot = List.of(project.clips);
-    for (var i = 0; i < snapshot.length; i++) {
-      final clip = snapshot[i];
-      final liveIndex = project.clips.indexOf(clip);
-      if (liveIndex < 0) continue;
-      final path = clip.streetview.mapPath;
-      if (path == null) continue;
-      final source = _placementKey(project.clips, liveIndex);
-      if (_checkedPlacement[clip] == source) continue;
-      final OrbitScene scene;
-      try {
-        scene = await OrbitSceneLoader.load(path);
-      } catch (_) {
-        // The location card reports unreadable captures and offers replacement.
-        continue;
-      }
-      if (!mounted || project != _project) return;
-      final index = project.clips.indexOf(clip);
-      if (index < 0 || clip.streetview.mapPath != path) continue;
-      final afterLoadSource = _placementKey(project.clips, index);
-      if (_checkedPlacement[clip] == afterLoadSource) continue;
-      changed = _wallPlacement.choose(clip, project.clips, scene) || changed;
-      _checkedPlacement[clip] = _placementKey(project.clips, index);
-    }
-    if (changed && mounted) {
+    final changed = await _wallPlacement.prepare(
+      project.clips,
+      load: OrbitSceneLoader.load,
+      isCurrent: () => mounted && identical(project, _project),
+    );
+    if (changed && mounted && identical(project, _project)) {
       _previewRevision = newId();
       _markDirty();
     }
@@ -128,143 +115,19 @@ class _MapsEditorPageState extends State<MapsEditorPage>
 
   void _shuffleWall(OrbitScene scene) {
     final clip = _project.clips[_selected];
-    final previous = clip.streetview.wallId;
-    if (!_wallPlacement.choose(clip, _project.clips, scene, shuffle: true)) {
-      return;
-    }
-    if (scene.walls.length >= 2) {
-      for (var i = 0; i < _project.clips.length; i++) {
-        final sibling = _project.clips[i];
-        if (sibling == clip ||
-            !OrbitWallPlacement.samePin(clip.streetview, sibling.streetview) ||
-            sibling.streetview.wallId != clip.streetview.wallId) {
-          continue;
-        }
-        final prevMatch =
-            i > 0 &&
-            OrbitWallPlacement.samePin(
-              _project.clips[i - 1].streetview,
-              sibling.streetview,
-            ) &&
-            _project.clips[i - 1].streetview.wallId == previous;
-        final nextMatch =
-            i + 1 < _project.clips.length &&
-            OrbitWallPlacement.samePin(
-              _project.clips[i + 1].streetview,
-              sibling.streetview,
-            ) &&
-            _project.clips[i + 1].streetview.wallId == previous;
-        if (previous != null &&
-            scene.walls.containsKey(previous) &&
-            !prevMatch &&
-            !nextMatch) {
-          sibling.streetview.wallId = previous;
-          sibling.streetview.visitedWalls = {
-            ...sibling.streetview.visitedWalls.where(scene.walls.containsKey),
-            previous,
-          }.toList();
-        } else {
-          _wallPlacement.choose(sibling, _project.clips, scene);
-        }
-      }
-    }
-    _wallPreviewRevision = _previewRevision = newId();
-    _change();
+    if (_wallPlacement.shuffle(clip, _project.clips, scene)) _wallChanged();
   }
 
-  final _failedPins = <(String, double?, double?)>{};
-  (String, double?, double?) _pin(OrbitLocation l) =>
-      (l.id, l.place.latitude, l.place.longitude);
+  void _selectWall(OrbitScene scene, String wallId) {
+    final clip = _project.clips[_selected];
+    if (_wallPlacement.select(clip, _project.clips, scene, wallId)) {
+      _wallChanged();
+    }
+  }
 
-  Future<void> _fetchMissingGeometry() async {
-    if (!_ready || !_project.isStreetview3d || _fetchingGeometry != null) {
-      return;
-    }
-    final locations = _project.streetview.locations;
-    final location = locations
-        .where(
-          (l) =>
-              (l.mapPath == null || !l.place.hasCoordinates) &&
-              !_failedPins.contains(_pin(l)),
-        )
-        .firstOrNull;
-    if (location == null) return;
-    final key = _pin(location);
-    final place = location.place;
-    final previousPath = location.mapPath;
-    bool current() =>
-        mounted &&
-        locations.contains(location) &&
-        identical(locations, _project.streetview.locations) &&
-        location.place == place &&
-        location.mapPath == previousPath &&
-        _pin(location) == key;
-    setState(() => _fetchingGeometry = location);
-    try {
-      if (!place.hasCoordinates) {
-        final pin = await PlaceCoordinates.resolve(place);
-        if (!current()) return;
-        if (pin == null) {
-          _failedPins.add(key);
-          return;
-        }
-        place.latitude = pin.$1;
-        place.longitude = pin.$2;
-        for (final clip in _project.clips) {
-          final media = clip.streetview;
-          if (media.locationId == location.id && !media.place.hasCoordinates) {
-            media.place.latitude = pin.$1;
-            media.place.longitude = pin.$2;
-          }
-        }
-        _markDirty();
-        // The next pass downloads missing geometry with the resolved pin.
-        return;
-      }
-      final json = await widget.fetchGeometry(
-        place.latitude!,
-        place.longitude!,
-      );
-      if (!current()) return;
-      final file = await _store.writeMapAsset(
-        'orbit-${newId()}.json',
-        utf8.encode(json),
-      );
-      if (!current()) {
-        await file.delete();
-        return;
-      }
-      final overview =
-          _useApiHeaders && _key.isNotEmpty && location.overviewPath == null
-          ? await _fetchGoogleOverview(location.place)
-          : null;
-      if (!current()) {
-        await file.delete();
-        if (overview != null) await overview.delete();
-        return;
-      }
-      if (overview != null) {
-        if (location.overviewPath == null) {
-          location.overviewPath = overview.path;
-        } else {
-          await overview.delete();
-        }
-      }
-      location.mapPath = file.path;
-      for (final clip in _project.clips.where(
-        (c) => c.streetview.locationId == location.id,
-      )) {
-        clip.streetview.mapPath ??= file.path;
-      }
-      _change();
-    } catch (_) {
-      if (current()) _failedPins.add(key);
-    } finally {
-      if (mounted) {
-        setState(() => _fetchingGeometry = null);
-        unawaited(_fetchMissingGeometry());
-      }
-    }
+  void _wallChanged() {
+    _wallPreviewRevision = _previewRevision = newId();
+    _change();
   }
 
   Future<File?> _fetchGoogleOverview(PlaceDetails place) async {
@@ -290,7 +153,7 @@ class _MapsEditorPageState extends State<MapsEditorPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (_ready && _dirty && state != AppLifecycleState.resumed) {
+    if (_ready && _session.dirty && state != AppLifecycleState.resumed) {
       unawaited(_save(silent: true));
     }
   }
@@ -314,11 +177,16 @@ class _MapsEditorPageState extends State<MapsEditorPage>
             project.streetview.adoptClipLocations(project.clips) || located;
         if (!mounted) return;
       }
+      final section = await EditorNavigation.restore(project.id);
+      if (!mounted) return;
       _setProject(project);
-      setState(() => _ready = true);
+      setState(() {
+        _section = section;
+        _ready = true;
+      });
       if (located) _change();
       unawaited(_prepareWalls());
-      unawaited(_fetchMissingGeometry());
+      unawaited(_geometry.fetchMissing());
       // File checks may take a while on restored projects. Show the editor
       // immediately and repair only references that still match the saved path.
       for (final l in List.of(project.streetview.locations)) {
@@ -363,19 +231,18 @@ class _MapsEditorPageState extends State<MapsEditorPage>
         }
       }
     } catch (e) {
-      if (mounted) setState(() => _status = 'Storage error: $e');
+      if (mounted) setState(() => _storageStatus = 'Storage error: $e');
     }
   }
 
   void _setProject(ReelProject project) {
-    _project = project;
+    _session.open(project);
     _location = project.streetview.locations.firstOrNull;
-    _selected = _captureIndex = 0;
+    _captureIndex = 0;
     _captureHeroPath = _capturePosition = null;
     _captureSnapshot = false;
     _capturePosters = {};
     _form.populate(project.place);
-    _dirty = false;
     _previewRevision = newId();
   }
 
@@ -383,36 +250,16 @@ class _MapsEditorPageState extends State<MapsEditorPage>
     if (!mounted) return;
     _form.saveTo(_project.place);
     unawaited(_prepareWalls());
-    unawaited(_fetchMissingGeometry());
+    unawaited(_geometry.fetchMissing());
     _markDirty();
   }
 
-  void _markDirty() {
-    _editRevision++;
-    setState(() => _dirty = true);
-    _autosave?.cancel();
-    _autosave = Timer(
-      const Duration(milliseconds: 700),
-      () => _save(silent: true),
-    );
-  }
+  void _markDirty() => _session.markDirty();
 
   Future<bool> _save({bool silent = false}) async {
-    _autosave?.cancel();
-    try {
-      await _prepareWalls();
-      if (!mounted) return false;
-      _autosave?.cancel();
-      final revision = _editRevision;
-      await _store.save(_project);
-      if (!mounted || revision != _editRevision) return false;
-      setState(() => _dirty = false);
-      if (!silent) _toast('Project and media saved on this device');
-      return true;
-    } catch (_) {
-      _toast('Could not save project. Check device storage.');
-      return false;
-    }
+    final saved = await _session.save();
+    if (saved && !silent) _toast('Project and media saved on this device');
+    return saved;
   }
 
   void _toast(String text) {
@@ -477,36 +324,6 @@ class _MapsEditorPageState extends State<MapsEditorPage>
     ),
   );
 
-  Future<void> _pickMedia() async {
-    if (!_project.isStreetview3d) return _importClips();
-    final locations = _project.streetview.locations;
-    if (locations.isEmpty) {
-      _goToStep(0);
-      _toast('Choose a location for your clips first.');
-      return;
-    }
-    final choice = await showDialog<({OrbitLocation? target})>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: const Text('Where should these clips appear?'),
-        children: [
-          for (final location in locations)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, (target: location)),
-              child: Text(location.label),
-            ),
-          SimpleDialogOption(
-            onPressed: () =>
-                Navigator.pop(context, (target: null as OrbitLocation?)),
-            child: const Text('Use media GPS'),
-          ),
-        ],
-      ),
-    );
-    if (!mounted || choice == null) return;
-    await _importClips(choice.target);
-  }
-
   Future<void> _importClips([OrbitLocation? target]) => _runImport(
     () => MapsEditorActions.pickMedia(
       isActive: () => mounted,
@@ -521,7 +338,7 @@ class _MapsEditorPageState extends State<MapsEditorPage>
           _location =
               _project.streetview.locationFor(_project.clips[index]) ??
               _location;
-          _tab = 1;
+          _selectSection(EditorSection.clips);
         }
         _previewRevision = newId();
         _change();
@@ -584,7 +401,9 @@ class _MapsEditorPageState extends State<MapsEditorPage>
   }
 
   Future<Uint8List> _capturePng() async {
-    if (_cancelled || !mounted) throw const FormatException('Export cancelled');
+    if (_exportRunner.cancelled || !mounted) {
+      throw const FormatException('Export cancelled');
+    }
     return OffscreenCaptureStage.capturePng(
       _captureKey,
       pixelRatio: TemplateLayout.exportScale,
@@ -592,70 +411,54 @@ class _MapsEditorPageState extends State<MapsEditorPage>
   }
 
   void _updateState(VoidCallback fn) {
-    if (mounted) {
-      setState(fn);
-      if (_exporting) unawaited(_backgroundExport.update(_status, _progress));
-    }
+    if (mounted) setState(fn);
   }
 
   MapsExportPipeline _createPipeline() => MapsExportPipeline(
     project: _project,
     store: _store,
     renderer: _renderer,
+    runner: _exportRunner,
+    orbitScenes: _exportScenes!,
     onPrecache: _precache,
     onCapturePng: _capturePng,
-    onStatus: (s) => _updateState(() => _status = s),
-    onProgress: (v) => _updateState(() => _progress = v),
-    onPhase: (p) => _updateState(() => _exportPhase = p),
-    onPosition: (p) => _updateState(() => _exportPosition = p),
     onCaptureIndex: (i) => _updateState(() => _captureIndex = i),
     onCapturePosition: (p) => _updateState(() => _capturePosition = p),
     onCaptureSnapshot: (s) => _updateState(() => _captureSnapshot = s),
     onCapturePosters: (p) => _updateState(() => _capturePosters = p),
     onCaptureHeroPath: (h) => _updateState(() => _captureHeroPath = h),
-    isCancelled: () => _cancelled || !mounted,
   );
 
-  Future<void> _runExport({
+  Future<void> _runExport<T>({
     required String format,
     required String initialStatus,
-    required Future<void> Function(MapsExportPipeline pipeline) action,
+    required Future<T> Function(MapsExportPipeline pipeline) action,
+    Future<void> Function(T)? onComplete,
   }) async {
-    if (_exporting) return;
-    setState(() {
-      _exporting = true;
-      _status = initialStatus;
-      _cancelled = false;
-      _exportPhase = ExportPhase.preparing;
-      _exportPosition = 0;
-      _exportFormat = format;
-      _progress = null;
-      _previewRevision = newId();
-    });
-    var complete = false;
+    if (_exportRunner.running) return;
+    _exportFormat = format;
+    _exportScenes = OrbitExportScenes();
+    _previewRevision = newId();
     try {
-      final notifications = await _backgroundExport.start(_project.title);
-      if (notifications == false) {
-        _toast(
+      await _exportRunner.run(
+        title: _project.title,
+        initialStatus: initialStatus,
+        prepare: () => _save(silent: true),
+        onNotificationsDisabled: () => _toast(
           'Enable notifications in Android settings to see export progress.',
-        );
-      }
-      if (!await _save(silent: true)) return;
-      await action(_createPipeline());
-      complete = !_cancelled;
+        ),
+        export: () => action(_createPipeline()),
+        onComplete: onComplete,
+      );
     } catch (e) {
       _toast(MapsEditorActions.formatError(e));
     } finally {
-      await _backgroundExport.finish(complete: complete);
-      if (mounted) {
-        setState(() {
-          _exporting = false;
-          _capturePosition = null;
-          _captureSnapshot = false;
-          _capturePosters = {};
-          _progress = null;
-        });
-      }
+      _updateState(() {
+        _exportScenes = null;
+        _capturePosition = null;
+        _captureSnapshot = false;
+        _capturePosters = {};
+      });
     }
   }
 
@@ -665,31 +468,25 @@ class _MapsEditorPageState extends State<MapsEditorPage>
     action: (p) => p.runExportPng(snapshot: snapshot, selectedIndex: _selected),
   );
 
-  Future<void> _export() => _runExport(
-    format: 'H.264 · 1080 × 1920 · 60 fps',
-    initialStatus: 'Preparing media…',
-    action: (pipeline) async {
-      if (_project.clips.isEmpty) return;
-      final path = await pipeline.runExport();
-      if (!mounted || _cancelled) return;
-      await _backgroundExport.finish(complete: true);
-      if (!mounted) return;
-      setState(() {
-        _status = 'Export complete';
-        _exportPhase = ExportPhase.finishing;
-        _progress = 1;
-      });
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => ExportedVideoPage(path: path, renderer: _renderer),
-        ),
-      );
-    },
-  );
+  Future<void> _export() async {
+    if (_project.clips.isEmpty) return;
+    await _runExport(
+      format: 'H.264 · 1080 × 1920 · 60 fps',
+      initialStatus: 'Preparing media…',
+      action: (pipeline) => pipeline.runExport(),
+      onComplete: (path) async {
+        if (!mounted) return;
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => ExportedVideoPage(path: path, renderer: _renderer),
+          ),
+        );
+      },
+    );
+  }
 
   void _removeClip(int i) {
-    _project.clips.removeAt(i);
-    _selected = min(i, max(0, _project.clips.length - 1));
+    _session.removeClip(i);
     _captureIndex = 0;
     _previewRevision = newId();
     _change();
@@ -697,27 +494,33 @@ class _MapsEditorPageState extends State<MapsEditorPage>
 
   void _selectClip(int i) => setState(() {
     _selected = i;
+    _locationToolRequest = 0;
     _previewRevision = newId();
   });
 
   void _goToPlaceHeader(int? missingClip) {
     if (missingClip == null) {
-      _placeTool = 2;
+      _prioritizeHeader = true;
     } else {
       _selected = missingClip;
+      if (!_project.isStreetview3d) {
+        _locationToolRequest++;
+        _selectSection(EditorSection.clips);
+        return;
+      }
     }
     if (_project.isStreetview3d && missingClip != null) {
       final target = _project.streetview.locationFor(
         _project.clips[missingClip],
       );
       if (target == null) {
-        _timelineTool = 2;
-        _goToStep(1);
+        _locationToolRequest++;
+        _selectSection(EditorSection.clips);
         return;
       }
       _location = target;
     }
-    _goToStep(0);
+    _selectSection(EditorSection.scene);
   }
 
   void _updatePreview() => _previewRevision = newId();
@@ -725,7 +528,7 @@ class _MapsEditorPageState extends State<MapsEditorPage>
   Future<void> _back() async {
     if (await _save(silent: true) &&
         mounted &&
-        !_exporting &&
+        !_exportRunner.running &&
         ModalRoute.of(context)?.isCurrent == true) {
       Navigator.of(context).pop();
     }
@@ -735,15 +538,14 @@ class _MapsEditorPageState extends State<MapsEditorPage>
     if (action == 'settings') _settings();
     if (action == 'rename') _rename();
     if (action == 'backup') _backup();
-    if (action == 'projects') _back();
   }
 
-  void _cancelExport() {
-    setState(() {
-      _cancelled = true;
-      _status = 'Cancelling export…';
-    });
-    _renderer.cancel();
+  Widget _captureCanvas() {
+    final canvas = _previewCanvas();
+    final scenes = _exportScenes;
+    return scenes == null
+        ? canvas
+        : OrbitSceneScope(scenes: scenes, child: canvas);
   }
 
   Widget _previewCanvas({double? position}) => ReelCanvas(
@@ -763,8 +565,8 @@ class _MapsEditorPageState extends State<MapsEditorPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _autosave?.cancel();
-    if (_exporting) _renderer.cancel();
+    _session.dispose();
+    _exportRunner.detach();
     _form.dispose();
     super.dispose();
   }
@@ -774,86 +576,176 @@ class _MapsEditorPageState extends State<MapsEditorPage>
     if (!_ready) {
       return Scaffold(
         body: Center(
-          child: _status.isEmpty
+          child: _storageStatus.isEmpty
               ? const CircularProgressIndicator()
-              : Text(_status),
+              : Text(_storageStatus),
         ),
       );
     }
+    final locationsEditor =
+        _project.isStreetview3d && _section == EditorSection.scene
+        ? OrbitLocationsEditor(
+            fetchGeometry: widget.fetchGeometry,
+            project: _project,
+            store: _store,
+            selected: _location ?? _project.streetview.locations.firstOrNull,
+            googleConfigured: _key.isNotEmpty,
+            fetchingGeometry: _geometry.fetching,
+            failedGeometry: _geometry.failed,
+            retryGeometry: _geometry.retry,
+            onUseGps: () => _importClips(),
+            importing: _importing,
+            onSelect: (location) => setState(() => _location = location),
+            onChanged: _change,
+            onSettings: _settings,
+            onPickClips: _importClips,
+          )
+        : null;
+    final inspector =
+        locationsEditor ??
+        MapsEditorInspector(
+          onSettings: _settings,
+          section: _section,
+          project: _project,
+          store: _store,
+          importing: _importing,
+          selectedIndex: _selected,
+          prioritizeHeader: _prioritizeHeader,
+          locationToolRequest: _locationToolRequest,
+          useApiHeaders: _useApiHeaders,
+          apiKey: _key,
+          formControllers: _form,
+          onSelectClip: _selectClip,
+          onRemoveClip: _removeClip,
+          onMoveClip: _move,
+          onFindPlace: _findPlace,
+          onLoadMap: _loadMap,
+          onUploadMap: _uploadMap,
+          onGoToTimeline: () => _selectSection(EditorSection.clips),
+          onGoToPlaceHeader: _goToPlaceHeader,
+          onPickMedia: _importClips,
+          onPickMusic: _pickMusic,
+          onChanged: _change,
+          onPreviewUpdated: _updatePreview,
+        );
     return MapsEditorScaffold(
-      locationsEditor: _project.isStreetview3d
-          ? OrbitLocationsEditor(
-              fetchGeometry: widget.fetchGeometry,
-              project: _project,
-              store: _store,
-              selected: _location ?? _project.streetview.locations.firstOrNull,
-              googleConfigured: _key.isNotEmpty,
-              fetchingGeometry: _fetchingGeometry,
-              failedGeometry: (l) => _failedPins.contains(_pin(l)),
-              retryGeometry: (l) {
-                _failedPins.remove(_pin(l));
-                unawaited(_fetchMissingGeometry());
-              },
-              onUseGps: () => _importClips(),
-              importing: _importing,
-              onSelect: (location) => setState(() => _location = location),
-              onChanged: _change,
-              onSettings: _settings,
-              onPickClips: _importClips,
+      inspector: _section == EditorSection.scene
+          ? Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.text_fields_outlined),
+                  title: const Text('Text overlays'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _openTextEditor,
+                ),
+                Expanded(child: inspector),
+              ],
             )
-          : null,
-      tab: _tab,
+          : inspector,
+      section: _section,
+      previewAction: _wallControls(),
+      saveFailed: _session.saveFailed,
+      onExport: () => showEditorExportSheet(
+        context,
+        project: _project,
+        busy: _importing,
+        onExport: _export,
+        onSetup: _goToPlaceHeader,
+        onExportPng: _exportPng,
+      ),
       project: _project,
-      store: _store,
-      dirty: _dirty,
-      exporting: _exporting,
-      importing: _importing,
-      selected: _selected,
-      placeTool: _placeTool,
-      timelineTool: _timelineTool,
-      useApiHeaders: _useApiHeaders,
-      apiKey: _key,
-      form: _form,
-      status: _status,
-      exportPhase: _exportPhase,
-      progress: _progress,
-      exportPosition: _exportPosition,
+      dirty: _session.dirty,
+      exporting: _exportRunner.running,
+      status: _exportRunner.status,
+      exportPhase: _exportRunner.phase,
+      progress: _exportRunner.progress,
+      exportPosition: _exportRunner.position,
       exportFormat: _exportFormat,
-      cancelled: _cancelled,
-      onCancelExport: _cancelExport,
+      cancelled: _exportRunner.cancelled,
+      onCancelExport: _exportRunner.cancel,
       onBack: _back,
-      onRename: _rename,
       onSave: _save,
       onMenuSelected: _onMenuSelected,
-      onGoToStep: _goToStep,
-      onSelectPlaceTool: (i) => setState(() => _placeTool = i),
-      onSelectTimelineTool: (i) => setState(() => _timelineTool = i),
-      onSelectClip: _selectClip,
-      onRemoveClip: _removeClip,
-      onMoveClip: _move,
-      onFindPlace: _findPlace,
-      onLoadMap: _loadMap,
-      onUploadMap: _uploadMap,
-      onGoToTimeline: () => _goToStep(1),
-      onGoToPlaceHeader: _goToPlaceHeader,
-      onPickMedia: _pickMedia,
-      onPickMusic: _pickMusic,
-      onExport: _export,
-      onExportPng: _exportPng,
-      onBackup: _backup,
-      onChanged: _change,
-      onPreviewUpdated: _updatePreview,
-      onShuffleWall: _shuffleWall,
+      onSectionSelected: _selectSection,
       previewBuilder: (height) => _preview(maxHeight: height),
       captureStage: OffscreenCaptureStage(
         captureKey: _captureKey,
-        child: _previewCanvas(),
+        child: _captureCanvas(),
       ),
-      exportPreview: _previewCanvas(position: _exportPosition),
+      exportPreview: _previewCanvas(position: _exportRunner.position),
     );
   }
 
-  Widget _preview({double maxHeight = 420}) => _exporting
+  Widget? _wallControls() {
+    if (!_project.isStreetview3d ||
+        _section != EditorSection.clips ||
+        _project.clips.isEmpty) {
+      return null;
+    }
+    final clip = _project.clips[_selected];
+    return OrbitSceneBuilder(
+      path: clip.streetview.mapPath,
+      builder: (scene, _) {
+        if (scene == null || scene.walls.length < 2) {
+          return const SizedBox.shrink();
+        }
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextButton(
+              child: const Text('Pick wall'),
+              onPressed: () {
+                final siblings = <String, int>{};
+                for (var i = 0; i < _project.clips.length; i++) {
+                  final other = _project.clips[i];
+                  final wall = other.streetview.wallId;
+                  if (other != clip &&
+                      wall != null &&
+                      OrbitWallPlacement.samePin(
+                        other.streetview,
+                        clip.streetview,
+                      )) {
+                    siblings.putIfAbsent(wall, () => i + 1);
+                  }
+                }
+                showOrbitWallPicker(
+                  context: context,
+                  scene: scene,
+                  selectedWallId: clip.streetview.wallId,
+                  siblingWalls: siblings,
+                  dark: _project.darkOutput,
+                  onSelected: (id) => _selectWall(scene, id),
+                );
+              },
+            ),
+            IconButton(
+              tooltip: 'Shuffle wall',
+              icon: const Icon(Icons.shuffle),
+              onPressed: () => _shuffleWall(scene),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _openTextEditor() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => Scaffold(
+          appBar: AppBar(title: const Text('Text overlays')),
+          body: TextEditor(
+            project: _project,
+            selectedClip: _selected,
+            keyboardVisible: MediaQuery.viewInsetsOf(context).bottom > 0,
+            onChanged: _change,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _preview({double maxHeight = 420}) => _exportRunner.running
       ? SizedBox(height: maxHeight)
       : TimelinePreview(
           key: ValueKey(_previewRevision),
@@ -869,15 +761,20 @@ class _MapsEditorPageState extends State<MapsEditorPage>
           maxHeight: maxHeight,
         );
 
-  void _goToStep(int step) => setState(() {
-    _tab = step;
-    _previewRevision = newId();
-  });
+  void _selectSection(EditorSection section) {
+    if (_section == section) {
+      setState(() => _previewRevision = newId());
+      return;
+    }
+    setState(() {
+      _section = section;
+      _previewRevision = newId();
+    });
+    unawaited(EditorNavigation.remember(_project.id, section));
+  }
 
   void _move(int index, int delta) {
-    final clip = _project.clips.removeAt(index);
-    _project.clips.insert(index + delta, clip);
-    _selected = index + delta;
+    if (!_session.moveClip(index, delta)) return;
     _previewRevision = newId();
     _change();
   }

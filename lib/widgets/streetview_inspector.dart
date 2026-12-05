@@ -478,31 +478,60 @@ class _StreetviewInspectorState extends State<StreetviewInspector> {
           ),
         ],
       ),
-      EditorSectionCard(
-        title: const Text('Journey timing and ending'),
-        subtitle: const Text('Applies to the whole journey'),
-        children: [
-          _slider(
-            'Opening map',
-            widget.project.streetview.openingMapSeconds,
-            .5,
-            30,
-            (v) => widget.project.streetview.openingMapSeconds = v,
-          ),
-          _slider(
-            'Later map screens',
-            widget.project.streetview.laterMapSeconds,
-            .5,
-            30,
-            (v) => widget.project.streetview.laterMapSeconds = v,
-          ),
-          _switch(
-            'End by returning to the last map',
-            widget.project.streetview.endOnMap,
-            (v) => widget.project.streetview.endOnMap = v,
-          ),
-        ],
-      ),
     ],
   );
+}
+
+class StreetviewJourneyControls extends StatelessWidget {
+  final ReelProject project;
+  final VoidCallback onChanged;
+
+  const StreetviewJourneyControls({
+    super.key,
+    required this.project,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final journey = project.streetview;
+    return ExpansionTile(
+      title: const Text('Journey timing and ending'),
+      childrenPadding: const EdgeInsets.symmetric(horizontal: 16),
+      children: [
+        for (final (label, value, update)
+            in <(String, double, ValueChanged<double>)>[
+              (
+                'Opening map',
+                journey.openingMapSeconds,
+                (v) => journey.openingMapSeconds = v,
+              ),
+              (
+                'Later map screens',
+                journey.laterMapSeconds,
+                (v) => journey.laterMapSeconds = v,
+              ),
+            ])
+          EditorSlider(
+            label: label,
+            valueLabel: '${value.toStringAsFixed(2)}s',
+            value: value,
+            min: .5,
+            max: 30,
+            onChanged: (v) {
+              update(v);
+              onChanged();
+            },
+          ),
+        SwitchListTile(
+          title: const Text('End by returning to the last map'),
+          value: journey.endOnMap,
+          onChanged: (value) {
+            journey.endOnMap = value;
+            onChanged();
+          },
+        ),
+      ],
+    );
+  }
 }
