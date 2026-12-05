@@ -4,7 +4,6 @@ import 'package:flutter/scheduler.dart';
 import '../model/audio_mix.dart';
 import '../model/feed_timeline.dart';
 import '../model/project.dart';
-import '../model/streetview_timeline.dart';
 import '../model/template_layout.dart';
 import '../theme/output_palette.dart';
 import 'feed_canvas.dart';
@@ -44,18 +43,16 @@ class _TimelinePreviewState extends State<TimelinePreview>
   double _base = 0, _position = 0;
   bool _userPaused = false;
   bool get _playing => _ticker.isActive;
-  double get _duration => widget.project.isFeed
-      ? FeedTimeline.duration(widget.project)
-      : widget.project.duration;
+  double get _duration => widget.project.duration;
   double get _selectedStart => widget.startAtBeginning
       ? 0
       : widget.project.isFeed
-      ? FeedTimeline.postStart(widget.project, widget.selected) +
+      ? widget.project.startOf(widget.selected) +
             (widget.project.clips.isEmpty
                 ? 0
                 : FeedTimeline.transition(widget.project, widget.selected))
       : widget.project.isStreetview
-      ? StreetviewTimeline.mediaStart(widget.project, widget.selected)
+      ? widget.project.startOf(widget.selected)
       : widget.project.startOf(widget.selected) +
             TemplateLayout.transitionDuration(widget.project, widget.selected);
   void _pause() {
@@ -284,12 +281,7 @@ class ReelCanvas extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) {
-    final playbackActive =
-        playing &&
-        position <
-            (project.isFeed
-                ? FeedTimeline.duration(project)
-                : project.duration);
+    final playbackActive = playing && position < project.duration;
     if (project.isStreetview) {
       return StreetviewCanvas(
         project: project,

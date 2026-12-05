@@ -143,72 +143,74 @@ class TemplateContentEditor extends StatelessWidget {
                   onChanged();
                 },
               ),
-              TextFormField(
-                key: ValueKey('review-author-${project.id}'),
-                initialValue: project.review.author,
-                maxLength: 60,
-                decoration: const InputDecoration(
-                  labelText: 'Reviewer name (optional)',
-                ),
-                onChanged: (v) {
-                  project.review.author = v;
-                  onChanged();
-                },
-              ),
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Review rating',
-                      style: theme.textTheme.bodyMedium,
-                    ),
+              if (project.review.enabled) ...[
+                TextFormField(
+                  key: ValueKey('review-author-${project.id}'),
+                  initialValue: project.review.author,
+                  maxLength: 60,
+                  decoration: const InputDecoration(
+                    labelText: 'Reviewer name (optional)',
                   ),
-                  for (var i = 1; i <= 5; i++)
-                    IconButton(
-                      tooltip: '$i star review',
-                      visualDensity: VisualDensity.compact,
-                      constraints: const BoxConstraints(
-                        minWidth: 32,
-                        minHeight: 40,
+                  onChanged: (v) {
+                    project.review.author = v;
+                    onChanged();
+                  },
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Review rating',
+                        style: theme.textTheme.bodyMedium,
                       ),
-                      icon: Icon(
-                        i <= project.review.rating
-                            ? Icons.star
-                            : Icons.star_border,
-                        color: const Color(0xffedb928),
-                        size: 22,
-                      ),
-                      onPressed: () {
-                        project.review.rating = i;
-                        onChanged();
-                      },
                     ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              TextFormField(
-                key: ValueKey('review-text-${project.id}'),
-                initialValue: project.review.text,
-                maxLength: 280,
-                minLines: 3,
-                maxLines: 6,
-                decoration: const InputDecoration(
-                  labelText: 'Featured review text',
-                  hintText: 'Add a review to show it below the gallery',
+                    for (var i = 1; i <= 5; i++)
+                      IconButton(
+                        tooltip: '$i star review',
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints(
+                          minWidth: 32,
+                          minHeight: 40,
+                        ),
+                        icon: Icon(
+                          i <= project.review.rating
+                              ? Icons.star
+                              : Icons.star_border,
+                          color: const Color(0xffedb928),
+                          size: 22,
+                        ),
+                        onPressed: () {
+                          project.review.rating = i;
+                          onChanged();
+                        },
+                      ),
+                  ],
                 ),
-                onChanged: (v) {
-                  project.review.text = v;
-                  onChanged();
-                },
-              ),
-              Text(
-                'Blank text keeps the review hidden. The review card replaces the lower details area while retaining your place buttons above the gallery.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colors.onSurfaceVariant,
-                  height: 1.5,
+                const SizedBox(height: 4),
+                TextFormField(
+                  key: ValueKey('review-text-${project.id}'),
+                  initialValue: project.review.text,
+                  maxLength: 280,
+                  minLines: 3,
+                  maxLines: 6,
+                  decoration: const InputDecoration(
+                    labelText: 'Featured review text',
+                    hintText: 'Add a review to show it below the gallery',
+                  ),
+                  onChanged: (v) {
+                    project.review.text = v;
+                    onChanged();
+                  },
                 ),
-              ),
+                Text(
+                  'Blank text keeps the review hidden. The review card replaces the lower details area while retaining your place buttons above the gallery.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    height: 1.5,
+                  ),
+                ),
+              ],
             ],
           ),
       ],

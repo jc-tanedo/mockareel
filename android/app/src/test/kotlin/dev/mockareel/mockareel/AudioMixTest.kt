@@ -14,18 +14,14 @@ class AudioMixTest {
         assertFalse(AudioMix.isUnity(.7f, 0.0))
     }
 
-    @Test fun planMusicSegmentsUnrollsLoopedAndSingleTrackRuns() {
-        val looped = AudioMix.planMusicSegments(5000L, 1000L, 10000L, true)
+    @Test fun decodesDartMusicSegmentsWithMixedIntegerWidths() {
+        val segments = AudioMix.decodeMusicSegments(listOf(
+            mapOf("startMs" to 1000, "endMs" to 5000L, "timelineOffsetMs" to 0),
+            mapOf("startMs" to 1000, "endMs" to 3000L, "timelineOffsetMs" to 4000),
+        ))
         assertEquals(
-            listOf(
-                MusicSegment(1000L, 5000L, 0L),
-                MusicSegment(1000L, 5000L, 4000L),
-                MusicSegment(1000L, 3000L, 8000L),
-            ),
-            looped,
+            listOf(MusicSegment(1000L, 5000L, 0L), MusicSegment(1000L, 3000L, 4000L)),
+            segments,
         )
-        val unlooped = AudioMix.planMusicSegments(5000L, 1000L, 10000L, false)
-        assertEquals(listOf(MusicSegment(1000L, 5000L, 0L)), unlooped)
-        assertTrue(AudioMix.planMusicSegments(0L, 0L, 5000L, true).isEmpty())
     }
 }

@@ -155,7 +155,7 @@ void main() {
       await tester.tap(find.text('Export').last);
       await tester.pumpAndSettle();
       expect(find.byType(TimelinePreview), findsOneWidget);
-      await tester.tap(find.text('Render MP4'));
+      await tester.tap(find.text('Export video'));
       await tester.pump();
       expect(
         find.byType(TimelinePreview),
@@ -290,6 +290,9 @@ void main() {
         (call) async {
           if (call.method == 'cancel') return null;
           if (call.method == 'thumbnail') return photo.path;
+          if (call.method == 'inspect') {
+            return {'hasAudio': true, 'duration': 15.0};
+          }
           if (call.method != 'export') {
             throw PlatformException(code: 'UNEXPECTED', message: call.method);
           }
@@ -305,11 +308,11 @@ void main() {
             checks['home-open carries live video without audio'] =
                 clips.first['isVideo'] == true &&
                 clips.first['keepAudio'] == false &&
-                clips.first['windowMotion'] is Map;
+                (clips.first['windowMotion'] as List).length > 3;
             checks['home-close carries live video without audio'] =
                 clips.last['isVideo'] == true &&
                 clips.last['keepAudio'] == false &&
-                clips.last['windowMotion'] is Map;
+                (clips.last['windowMotion'] as List).length > 3;
             checks['home-open hold opaque then opens transparent window'] =
                 await alpha(frames.first.first as String, 540, 800) == 255 &&
                 await alpha(frames.first.last as String, 540, 800) == 0;
@@ -344,7 +347,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Export').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Render MP4'));
+      await tester.tap(find.text('Export video'));
       await tester.pump();
       for (var i = 0; i < 3000 && request == null; i++) {
         await tester.pump(const Duration(milliseconds: 16));

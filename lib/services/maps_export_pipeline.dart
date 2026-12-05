@@ -1,12 +1,9 @@
-import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 import 'package:share_plus/share_plus.dart';
 import '../features/streetview_3d/data/orbit_scene_loader.dart';
-import '../features/streetview_3d/model/orbit_dolly.dart';
-import '../features/streetview_3d/model/orbit_media_pose.dart';
-import '../features/streetview_3d/model/orbit_scene.dart';
+import '../features/streetview_3d/model/orbit_journey.dart';
 import '../features/streetview_3d/model/orbit_wall_placement.dart';
 import '../model/export_phase.dart';
 import '../model/m3_motion.dart';
@@ -15,7 +12,9 @@ import '../model/streetview_motion.dart';
 import '../model/streetview_timeline.dart';
 import '../model/template_layout.dart';
 import 'export_maps.dart';
+import 'export_runner.dart';
 import 'native_renderer.dart';
+import 'project_asset_manifest.dart';
 import 'project_store.dart';
 import 'streetview_capture_plan.dart';
 
@@ -23,35 +22,29 @@ class MapsExportPipeline {
   final ReelProject project;
   final ProjectStore store;
   final NativeRenderer renderer;
+  final ExportRunner runner;
+  final OrbitExportScenes orbitScenes;
   final Future<void> Function(String path) onPrecache;
   final Future<Uint8List> Function() onCapturePng;
-  final void Function(String status) onStatus;
-  final void Function(double? progress) onProgress;
-  final void Function(ExportPhase phase) onPhase;
-  final void Function(double position) onPosition;
   final void Function(int index) onCaptureIndex;
   final void Function(double? position) onCapturePosition;
   final void Function(bool snapshot) onCaptureSnapshot;
   final void Function(Map<String, String> posters) onCapturePosters;
   final void Function(String? heroPath) onCaptureHeroPath;
-  final bool Function() isCancelled;
 
   const MapsExportPipeline({
     required this.project,
     required this.store,
     required this.renderer,
+    required this.runner,
+    required this.orbitScenes,
     required this.onPrecache,
     required this.onCapturePng,
-    required this.onStatus,
-    required this.onProgress,
-    required this.onPhase,
-    required this.onPosition,
     required this.onCaptureIndex,
     required this.onCapturePosition,
     required this.onCaptureSnapshot,
     required this.onCapturePosters,
     required this.onCaptureHeroPath,
-    required this.isCancelled,
   });
 
   Future<Map<String, String>> prepareCapture({bool snapshot = false}) async {
@@ -78,7 +71,7 @@ class MapsExportPipeline {
     final paths = <String, String>{};
     if (snapshot) {
       for (final c in project.clips) {
-        if (isCancelled()) throw const FormatException('Export cancelled');
+        if (runner.cancelled) throw const FormatException('Export cancelled');
         paths[c.id] = await renderer.poster(c);
         await onPrecache(paths[c.id]!);
         if (project.isStreetview) {
@@ -89,7 +82,7 @@ class MapsExportPipeline {
           await onPrecache(paths['${c.id}:end']!);
           if (project.isStreetview3d) {
             if (c.streetview.mapPath != null) {
-              await OrbitSceneLoader.loadForExport(c.streetview.mapPath!);
+              await orbitScenes.load(c.streetview.mapPath!);
             }
             if (c.streetview.walking && !c.isTimed) {
               for (final layer in c.streetview.walkLayers) {
@@ -113,13 +106,20 @@ class MapsExportPipeline {
     required int selectedIndex,
   }) async {
     await prepareCapture(snapshot: snapshot);
-    if (isCancelled()) throw const FormatException('Export cancelled');
+    if (runner.cancelled) throw const FormatException('Export cancelled');
     onCaptureIndex(selectedIndex);
+    final path = project.clips
+        .elementAtOrNull(selectedIndex)
+        ?.streetview
+        .mapPath;
+    if (snapshot && project.isStreetview3d && path != null) {
+      await orbitScenes.prepareFrame(path);
+    }
     final bytes = await onCapturePng();
     final kind = snapshot ? 'snapshot' : 'template';
     final file = File('${store.root!.path}/exports/$kind-${newId()}.png');
     await file.writeAsBytes(bytes);
-    if (isCancelled()) return;
+    if (runner.cancelled) return;
     final subjectLabel = snapshot ? 'snapshot' : 'transparent template';
     await SharePlus.instance.share(
       ShareParams(
@@ -130,36 +130,34 @@ class MapsExportPipeline {
   }
 
   Future<String> runExport() async {
-    for (final clip in project.clips) {
-      if (!await File(clip.path).exists()) {
+    final manifest = ProjectAssetManifest(project.toJson());
+    for (final source in manifest.clipMedia()) {
+      if (!await File(source.path).exists()) {
         throw Exception(
-          '“${clip.name}” is missing. Remove or replace that clip.',
+          '“${source.mediaName}” is missing. Remove or replace that clip.',
         );
       }
     }
 
-    Directory? temp;
-    StreamSubscription<double>? progressSubscription;
-    try {
-      temp = await Directory(
-        '${store.root!.path}/exports/overlay_${newId()}',
-      ).create();
-
+    return ExportWorkspace.run(store.root!, 'overlay', (workspace) async {
+      final temp = workspace.directory;
       final posters = await prepareCapture(snapshot: true);
-      if (isCancelled()) throw const FormatException('Export cancelled');
+      if (runner.cancelled) throw const FormatException('Export cancelled');
       onCaptureSnapshot(false);
 
       if (project.isStreetview) {
-        return await _exportStreetview(temp, posters);
+        return _exportStreetview(workspace, posters);
       }
 
       final overlays = <String>[];
       for (var i = 0; i < project.clips.length; i++) {
-        if (isCancelled()) throw const FormatException('Export cancelled');
+        if (runner.cancelled) throw const FormatException('Export cancelled');
         onCaptureIndex(i);
-        onPosition(project.startOf(i));
-        onStatus('Preparing clip ${i + 1} of ${project.clips.length}…');
-        onProgress(.10 * i / project.clips.length);
+        runner.seek(project.startOf(i));
+        runner.updateStatus(
+          'Preparing clip ${i + 1} of ${project.clips.length}…',
+        );
+        runner.updateProgress(.10 * i / project.clips.length);
 
         final data = await onCapturePng();
         final file = File('${temp.path}/$i.png');
@@ -173,12 +171,12 @@ class MapsExportPipeline {
                   M3Motion.exportFps)
               .ceil();
       for (var frame = 0; frame < maxFrame; frame++) {
-        if (isCancelled()) throw const FormatException('Export cancelled');
+        if (runner.cancelled) throw const FormatException('Export cancelled');
         final position = frame / M3Motion.exportFps;
         onCapturePosition(position);
-        onPosition(position);
-        onStatus('Preparing opening animation…');
-        onProgress(.10 + .12 * frame / max(1, maxFrame));
+        runner.seek(position);
+        runner.updateStatus('Preparing opening animation…');
+        runner.updateProgress(.10 + .12 * frame / max(1, maxFrame));
         onCaptureIndex(max(0, project.clipAt(position)));
 
         final file = File('${temp.path}/intro_$frame.png');
@@ -205,12 +203,14 @@ class MapsExportPipeline {
         final count = (slideDur * M3Motion.exportFps).ceil();
         final list = <String>[];
         for (var frame = 0; frame < count; frame++) {
-          if (isCancelled()) throw const FormatException('Export cancelled');
+          if (runner.cancelled) throw const FormatException('Export cancelled');
           final position = project.startOf(i) + frame / M3Motion.exportFps;
           onCapturePosition(position);
-          onPosition(position);
-          onStatus('Preparing card transition $i…');
-          onProgress(.22 + .13 * capturedSlides / max(1, totalSlideFrames));
+          runner.seek(position);
+          runner.updateStatus('Preparing card transition $i…');
+          runner.updateProgress(
+            .22 + .13 * capturedSlides / max(1, totalSlideFrames),
+          );
           onCaptureIndex(i);
 
           final file = File('${temp.path}/slide_${i}_$frame.png');
@@ -222,17 +222,17 @@ class MapsExportPipeline {
       }
 
       onCapturePosition(null);
-      onPhase(ExportPhase.encoding);
-      onPosition(0);
-      onProgress(.35);
-      onStatus('Encoding video…');
+      runner.updatePhase(ExportPhase.encoding);
+      runner.seek(0);
+      runner.updateProgress(.35);
+      runner.updateStatus('Encoding video…');
 
-      if (isCancelled()) throw const FormatException('Export cancelled');
+      if (runner.cancelled) throw const FormatException('Export cancelled');
 
-      progressSubscription = renderer.progress.listen((value) {
-        onProgress(.35 + .65 * value);
-        onPosition(project.duration * value.clamp(0, 1));
-        onStatus('Encoding video…');
+      workspace.watchProgress(renderer.progress, (value) {
+        runner.updateProgress(.35 + .65 * value);
+        runner.seek(project.duration * value.clamp(0, 1));
+        runner.updateStatus('Encoding video…');
       });
 
       final path = await renderer.export(
@@ -242,246 +242,229 @@ class MapsExportPipeline {
         slideFrames: slideFrames,
       );
 
-      if (isCancelled()) throw const FormatException('Export cancelled');
+      if (runner.cancelled) throw const FormatException('Export cancelled');
       return path;
-    } finally {
-      await progressSubscription?.cancel();
-      if (temp != null && await temp.exists()) {
-        await temp.delete(recursive: true);
-      }
-    }
+    });
   }
 
   Future<String> _exportStreetview(
-    Directory temp,
+    ExportWorkspace workspace,
     Map<String, String> posters,
   ) async {
-    StreamSubscription<double>? progressSubscription;
-    try {
-      final loaded = <String, OrbitScene>{};
-      if (project.isStreetview3d) {
-        for (final c in project.clips) {
-          final path = c.streetview.mapPath;
-          if (path == null || loaded.containsKey(path)) continue;
-          try {
-            loaded[path] = await OrbitSceneLoader.loadForExport(path);
-          } catch (_) {
-            // Unreadable captures are reported before export starts if needed.
-          }
-        }
-        OrbitWallPlacement().ensureDistinct(project.clips, loaded);
-      }
-      final scenes = StreetviewTimeline.scenes(project);
-      final clips = <Map<String, dynamic>>[];
-      final overlays = <String>[];
-      final frames = <List<String>>[];
-      final overlayDurations = <double>[];
+    final temp = workspace.directory;
+    if (project.isStreetview3d) {
+      OrbitWallPlacement().ensureDistinct(project.clips, {
+        for (final clip in project.clips)
+          if (orbitScenes.sceneFor(clip.streetview.mapPath) case final scene?)
+            clip.streetview.mapPath!: scene,
+      });
+    }
+    final journey = OrbitJourney(project.clips, orbitScenes.sceneFor);
+    final scenes = StreetviewTimeline.scenes(project);
+    final clips = <Map<String, dynamic>>[];
+    final overlays = <String>[];
+    final frames = <List<String>>[];
+    final overlayDurations = <double>[];
 
-      for (var i = 0; i < scenes.length; i++) {
-        final scene = scenes[i];
-        final clip = project.clips[scene.mediaIndex];
-        final orbit = project.isStreetview3d;
-        final media = scene.kind == 'media';
-        final followsMap =
-            !orbit &&
-            media &&
-            StreetviewTimeline.followsMap(project, scene.mediaIndex);
-        // Whole-project precaching can evict early assets on longer reels.
-        // Decode this scene's actual pixels immediately before its first paint;
-        // otherwise a resolved Image.file can still capture a transparent frame.
-        OrbitScene? geometry;
-        if (orbit && clip.streetview.mapPath != null) {
-          geometry = await OrbitSceneLoader.loadForExport(
-            clip.streetview.mapPath!,
-          );
-          final nextPath =
-              (scene.kind == 'arrow' || scene.kind == 'back') &&
-                  scene.mediaIndex + 1 < project.clips.length
-              ? project.clips[scene.mediaIndex + 1].streetview.mapPath
-              : null;
-          if (nextPath != null) {
-            await OrbitSceneLoader.loadForExport(nextPath);
-          }
-        }
-        final nextMap =
-            orbit &&
-                scene.kind == 'back' &&
+    for (var i = 0; i < scenes.length; i++) {
+      final scene = scenes[i];
+      final clip = project.clips[scene.mediaIndex];
+      final orbit = project.isStreetview3d;
+      final media = scene.kind == 'media';
+      final followsMap =
+          !orbit &&
+          media &&
+          StreetviewTimeline.followsMap(project, scene.mediaIndex);
+      // Whole-project precaching can evict early assets on longer reels.
+      // Decode this scene's actual pixels immediately before its first paint;
+      // otherwise a resolved Image.file can still capture a transparent frame.
+      if (orbit && clip.streetview.mapPath != null) {
+        await orbitScenes.prepareFrame(clip.streetview.mapPath!);
+        final nextPath =
+            (scene.kind == 'arrow' || scene.kind == 'back') &&
                 scene.mediaIndex + 1 < project.clips.length
-            ? project.clips[scene.mediaIndex + 1]
-            : clip;
-        final overview = project.streetview.locationFor(nextMap)?.overviewPath;
-        final assets = <String>{
-          if (overview != null &&
-              (scene.kind == 'map' ||
-                  scene.kind == 'ending-map' ||
-                  scene.kind == 'back'))
-            overview,
-          if (orbit && !clip.isTimed && clip.streetview.walking)
-            ...clip.streetview.walkLayers,
-          if (orbit &&
-              scene.kind == 'arrow' &&
-              project.clips[scene.mediaIndex + 1].streetview.walking)
-            ...project.clips[scene.mediaIndex + 1].streetview.walkLayers,
-          if (scene.kind == 'map' || (orbit && media && !clip.isTimed))
-            posters[clip.id]!,
-          if (scene.kind == 'ending-map' ||
-              scene.kind == 'back' ||
-              scene.kind == 'arrow')
-            posters['${clip.id}:end']!,
-          if (scene.kind == 'arrow' || nextMap != clip)
-            posters[project.clips[scene.mediaIndex + 1].id]!,
-          if ((scene.kind == 'map' ||
-                  scene.kind == 'ending-map' ||
-                  scene.kind == 'back' ||
-                  followsMap) &&
-              !orbit &&
-              clip.streetview.mapPath != null)
-            clip.streetview.mapPath!,
-        };
-        for (final asset in assets) {
-          if (isCancelled()) throw const FormatException('Export cancelled');
-          await onPrecache(asset);
+            ? project.clips[scene.mediaIndex + 1].streetview.mapPath
+            : null;
+        if (nextPath != null) {
+          await orbitScenes.prepareFrame(nextPath);
         }
+      }
+      final nextMap =
+          orbit &&
+              scene.kind == 'back' &&
+              scene.mediaIndex + 1 < project.clips.length
+          ? project.clips[scene.mediaIndex + 1]
+          : clip;
+      final overview = project.streetview.locationFor(nextMap)?.overviewPath;
+      final assets = <String>{
+        if (overview != null &&
+            (scene.kind == 'map' ||
+                scene.kind == 'ending-map' ||
+                scene.kind == 'back'))
+          overview,
+        if (orbit && !clip.isTimed && clip.streetview.walking)
+          ...clip.streetview.walkLayers,
+        if (orbit &&
+            scene.kind == 'arrow' &&
+            project.clips[scene.mediaIndex + 1].streetview.walking)
+          ...project.clips[scene.mediaIndex + 1].streetview.walkLayers,
+        if (scene.kind == 'map' || (orbit && media && !clip.isTimed))
+          posters[clip.id]!,
+        if (scene.kind == 'ending-map' ||
+            scene.kind == 'back' ||
+            scene.kind == 'arrow')
+          posters['${clip.id}:end']!,
+        if (scene.kind == 'arrow' || nextMap != clip)
+          posters[project.clips[scene.mediaIndex + 1].id]!,
+        if ((scene.kind == 'map' ||
+                scene.kind == 'ending-map' ||
+                scene.kind == 'back' ||
+                followsMap) &&
+            !orbit &&
+            clip.streetview.mapPath != null)
+          clip.streetview.mapPath!,
+      };
+      for (final asset in assets) {
+        if (runner.cancelled) throw const FormatException('Export cancelled');
+        await onPrecache(asset);
+      }
 
-        final animatedArrows =
-            media &&
-            clip.streetview.showArrows &&
-            StreetviewMotion.active(clip);
-        final expandDur = followsMap
-            ? StreetviewTimeline.expandDuration(clip)
-            : 0.0;
+      final animatedArrows =
+          media && clip.streetview.showArrows && StreetviewMotion.active(clip);
+      final expandDur = followsMap
+          ? StreetviewTimeline.expandDuration(clip)
+          : 0.0;
 
-        Future<String> captureAt(String name, double capturePos) async {
-          onCaptureSnapshot(false);
-          onCapturePosition(capturePos);
-          onPosition(capturePos);
-          final file = File('${temp.path}/$name.png');
-          await file.writeAsBytes(await onCapturePng());
-          return file.path;
-        }
+      Future<String> captureAt(String name, double capturePos) async {
+        onCaptureSnapshot(false);
+        onCapturePosition(capturePos);
+        runner.seek(capturePos);
+        final file = File('${temp.path}/$name.png');
+        await file.writeAsBytes(await onCapturePng());
+        return file.path;
+      }
 
-        final paths = <String>[];
-        if (!orbit && media && !animatedArrows && !followsMap) {
-          onProgress(.35 * i / scenes.length);
-          onStatus('Preparing journey scene ${i + 1} of ${scenes.length}…');
-          final settled = await captureAt('streetview-$i-0', scene.start);
-          overlays.add(settled);
-          frames.add(const []);
-          overlayDurations.add(0.0);
-        } else if (media && !animatedArrows && followsMap) {
-          final count = (expandDur * M3Motion.exportFps).ceil();
-          for (var f = 0; f < count; f++) {
-            if (isCancelled()) throw const FormatException('Export cancelled');
-            onProgress(.35 * (i + f / max(1, count + 1)) / scenes.length);
-            onStatus('Preparing journey scene ${i + 1} of ${scenes.length}…');
-            paths.add(
-              await captureAt(
-                'streetview-$i-$f',
-                scene.start + f / M3Motion.exportFps,
-              ),
-            );
-          }
-          if (isCancelled()) throw const FormatException('Export cancelled');
-          final settled = await captureAt(
-            'streetview-$i-settled',
-            scene.start + min(scene.duration - .001, expandDur + .001),
+      final paths = <String>[];
+      if (!orbit && media && !animatedArrows && !followsMap) {
+        runner.updateProgress(.35 * i / scenes.length);
+        runner.updateStatus(
+          'Preparing journey scene ${i + 1} of ${scenes.length}…',
+        );
+        final settled = await captureAt('streetview-$i-0', scene.start);
+        overlays.add(settled);
+        frames.add(const []);
+        overlayDurations.add(0.0);
+      } else if (media && !animatedArrows && followsMap) {
+        final count = (expandDur * M3Motion.exportFps).ceil();
+        for (var f = 0; f < count; f++) {
+          if (runner.cancelled) throw const FormatException('Export cancelled');
+          runner.updateProgress(
+            .35 * (i + f / max(1, count + 1)) / scenes.length,
           );
-          overlays.add(settled);
-          frames.add(paths);
-          overlayDurations.add(expandDur);
-        } else {
-          final count = (scene.duration * M3Motion.exportFps).ceil();
-          final cached = <String, String>{};
-          for (var f = 0; f < count; f++) {
-            if (isCancelled()) throw const FormatException('Export cancelled');
-            final key = StreetviewCapturePlan.key(project, scene, f);
-            onProgress(.35 * (i + f / max(1, count)) / scenes.length);
-            onStatus('Preparing journey scene ${i + 1} of ${scenes.length}…');
-            final path = cached[key] ??= await captureAt(
+          runner.updateStatus(
+            'Preparing journey scene ${i + 1} of ${scenes.length}…',
+          );
+          paths.add(
+            await captureAt(
               'streetview-$i-$f',
               scene.start + f / M3Motion.exportFps,
-            );
-            paths.add(path);
-          }
-          overlays.add(paths.last);
-          frames.add(paths);
-          overlayDurations.add(scene.duration);
+            ),
+          );
         }
-
-        clips.add(
-          media
-              ? {
-                  ...clip.toJson(),
-                  'slowPanZoom': clip.streetview.panZoom,
-                  'cameraMotion': StreetviewMotion.native(clip),
-                  if (followsMap && expandDur > 0)
-                    'containerExpand': StreetviewContainerMotion.nativeExpand(
-                      expandDur,
-                    ),
-                  if (orbit && clip.isTimed)
-                    'orbitPlaneFrames': [
-                      for (int f = 0; f < paths.length; f++)
-                        OrbitMediaPose.at(
-                          'media',
-                          (f / M3Motion.exportFps) / scene.duration,
-                          scene: geometry,
-                          wallId: clip.streetview.wallId,
-                          closeApproach: OrbitDolly.continuesSamePin(
-                            project.clips,
-                            scene.mediaIndex,
-                            geometry,
-                          ),
-                          orbitDirection: OrbitDolly.orbitDirectionFor(
-                            project.clips,
-                            scene.mediaIndex,
-                            (p) => p == clip.streetview.mapPath
-                                ? geometry
-                                : loaded[p],
-                          ),
-                        ).native,
-                    ],
-                }
-              : {
-                  ...clip.toJson(),
-                  'path': paths.first,
-                  'edits': <String, dynamic>{},
-                  'isVideo': false,
-                  'isGif': false,
-                  'duration': scene.duration,
-                  'trimStart': 0.0,
-                  'zoom': 1.0,
-                  'panX': 0.0,
-                  'keepAudio': false,
-                },
+        if (runner.cancelled) throw const FormatException('Export cancelled');
+        final settled = await captureAt(
+          'streetview-$i-settled',
+          scene.start + min(scene.duration - .001, expandDur + .001),
         );
+        overlays.add(settled);
+        frames.add(paths);
+        overlayDurations.add(expandDur);
+      } else {
+        final count = (scene.duration * M3Motion.exportFps).ceil();
+        final cached = <String, String>{};
+        for (var f = 0; f < count; f++) {
+          if (runner.cancelled) throw const FormatException('Export cancelled');
+          final key = StreetviewCapturePlan.key(project, scene, f);
+          runner.updateProgress(.35 * (i + f / max(1, count)) / scenes.length);
+          runner.updateStatus(
+            'Preparing journey scene ${i + 1} of ${scenes.length}…',
+          );
+          final path = cached[key] ??= await captureAt(
+            'streetview-$i-$f',
+            scene.start + f / M3Motion.exportFps,
+          );
+          paths.add(path);
+        }
+        overlays.add(paths.last);
+        frames.add(paths);
+        overlayDurations.add(scene.duration);
       }
 
-      if (isCancelled()) throw const FormatException('Export cancelled');
-
-      onPhase(ExportPhase.encoding);
-      onStatus('Encoding video…');
-      onPosition(0);
-      onCapturePosition(null);
-
-      progressSubscription = renderer.progress.listen((v) {
-        onProgress(.35 + .65 * v);
-        onPosition(project.duration * v);
-      });
-
-      final path = await renderer.exportFeed(
-        clips: clips,
-        overlays: overlays,
-        frames: frames,
-        transitions: List.filled(clips.length, 0),
-        overlayDurations: overlayDurations,
-        clipAudioVolume: project.clipAudioVolume,
-        music: project.music,
+      clips.add(
+        media
+            ? {
+                ...clip.toJson(),
+                if (!orbit || !clip.isTimed)
+                  'cameraFrames': StreetviewMotion.nativeFrames(clip),
+                if (followsMap && expandDur > 0)
+                  'containerExpand': {
+                    'duration': expandDur,
+                    'frames': StreetviewContainerMotion.nativeExpandFrames(
+                      expandDur,
+                    ),
+                  },
+                if (orbit && clip.isTimed)
+                  'orbitPlaneFrames': [
+                    for (int f = 0; f < paths.length; f++)
+                      journey
+                          .poseAt(
+                            scene.mediaIndex,
+                            'media',
+                            (f / M3Motion.exportFps) / scene.duration,
+                            approaching: true,
+                          )
+                          .native,
+                  ],
+              }
+            : {
+                ...clip.toJson(),
+                'path': paths.first,
+                'edits': <String, dynamic>{},
+                'isVideo': false,
+                'isGif': false,
+                'duration': scene.duration,
+                'trimStart': 0.0,
+                'zoom': 1.0,
+                'panX': 0.0,
+                'keepAudio': false,
+              },
       );
-
-      if (isCancelled()) throw const FormatException('Export cancelled');
-      return path;
-    } finally {
-      await progressSubscription?.cancel();
     }
+
+    if (runner.cancelled) throw const FormatException('Export cancelled');
+
+    runner.updatePhase(ExportPhase.encoding);
+    runner.updateStatus('Encoding video…');
+    runner.seek(0);
+    onCapturePosition(null);
+
+    workspace.watchProgress(renderer.progress, (v) {
+      runner.updateProgress(.35 + .65 * v);
+      runner.seek(project.duration * v);
+    });
+
+    final path = await renderer.exportFeed(
+      template: project.template,
+      clips: clips,
+      overlays: overlays,
+      frames: frames,
+      transitions: List.filled(clips.length, 0),
+      overlayDurations: overlayDurations,
+      clipAudioVolume: project.clipAudioVolume,
+      music: project.music,
+    );
+
+    if (runner.cancelled) throw const FormatException('Export cancelled');
+    return path;
   }
 }

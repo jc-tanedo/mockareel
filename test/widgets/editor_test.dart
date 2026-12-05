@@ -1,4 +1,3 @@
-import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockareel/app.dart';
@@ -30,8 +29,8 @@ void main() {
     tester,
   ) async {
     await open(tester);
-    expect(find.text('MAPS PLACE STORY · 9:16'), findsOneWidget);
-    for (final tab in ['Timeline', 'Text', 'Audio', 'Export', 'Place']) {
+    expect(find.text('Add media'), findsOneWidget);
+    for (final tab in ['Clips', 'Audio', 'Scene']) {
       await tester.tap(find.text(tab).last);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: '$tab layout');
@@ -39,10 +38,10 @@ void main() {
     await tester.tap(find.text('Export').last);
     await tester.pumpAndSettle();
     final renderButton = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Render MP4'),
+      find.widgetWithText(FilledButton, 'Export video'),
     );
     expect(renderButton.onPressed, isNull);
-    expect(find.textContaining('Add at least one photo'), findsOneWidget);
+    expect(find.textContaining('Add at least one clip'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
   testWidgets(
@@ -50,12 +49,25 @@ void main() {
     (tester) async {
       await open(tester);
       expect((await store.restore()).darkOutput, false);
+      await tester.tap(find.text('Scene'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Look'),
+        190,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const ValueKey('place-inspector-0')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Look'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byTooltip('Dark output'));
       await tester.tap(find.byTooltip('Dark output'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Save project'));
+      await tester.pump(const Duration(milliseconds: 800));
       await tester.pumpAndSettle();
       expect((await store.restore()).darkOutput, true);
       expect(
@@ -64,6 +76,19 @@ void main() {
       );
       await tester.pumpWidget(const SizedBox());
       await open(tester);
+      await tester.tap(find.text('Scene'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Look'),
+        190,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const ValueKey('place-inspector-0')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Look'));
       await tester.pumpAndSettle();
       final picker = tester.widget<SegmentedButton<bool>>(
@@ -73,7 +98,7 @@ void main() {
       await tester.ensureVisible(find.byTooltip('Light output'));
       await tester.tap(find.byTooltip('Light output'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Save project'));
+      await tester.pump(const Duration(milliseconds: 800));
       await tester.pumpAndSettle();
       expect((await store.restore()).darkOutput, false);
       expect(
@@ -84,37 +109,23 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
-  testWidgets(
-    'numbered steps guide forward without requiring optional text or music',
-    (tester) async {
-      final semantics = tester.ensureSemantics();
-      await open(tester);
-      expect(
-        tester
-            .getSemantics(find.bySemanticsLabel('Step 3 of 5, Text, optional'))
-            .getSemanticsData()
-            .hasAction(ui.SemanticsAction.tap),
-        true,
-      );
-      semantics.dispose();
-      expect(find.text('STEP 1 OF 5'), findsOneWidget);
-      for (final next in ['Timeline', 'Text', 'Audio', 'Export']) {
-        await tester.tap(find.byTooltip('Next step: $next'));
-        await tester.pumpAndSettle();
-      }
-      expect(find.text('STEP 5 OF 5'), findsOneWidget);
-      expect((await store.restore()).tags, isEmpty);
-      expect((await store.restore()).music, isNull);
-      await tester.tap(find.text('Place').last);
-      await tester.pumpAndSettle();
-      expect(find.text('STEP 1 OF 5'), findsOneWidget);
-      await tester.pumpWidget(const SizedBox());
-    },
-  );
+  testWidgets('a project reopens in its last section', (tester) async {
+    await store.save(ReelProject());
+    await open(tester);
+    await tester.tap(find.text('Audio'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add music'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await open(tester);
+    expect(find.text('Add music'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
   testWidgets(
     'preview stays pinned while the inspector scrolls and expands on demand',
     (tester) async {
       await open(tester);
+      await tester.tap(find.text('Scene'));
+      await tester.pumpAndSettle();
       final rect = tester.getRect(find.byType(TimelinePreview));
       await tester.drag(
         find.byKey(const ValueKey('place-inspector-0')),
@@ -124,14 +135,14 @@ void main() {
       expect(tester.getRect(find.byType(TimelinePreview)), rect);
       await tester.tap(find.byTooltip('Expand preview'));
       await tester.pumpAndSettle();
-      expect(find.text('Details'), findsNothing);
+      expect(find.text('Place details'), findsNothing);
       expect(
         tester.getSize(find.byType(TimelinePreview)).height,
         greaterThan(rect.height),
       );
       await tester.tap(find.byTooltip('Show editing controls'));
       await tester.pumpAndSettle();
-      expect(find.text('Details'), findsOneWidget);
+      expect(find.text('Text overlays'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -154,7 +165,7 @@ void main() {
     for (final size in [const Size(320, 568), const Size(844, 390)]) {
       tester.view.physicalSize = size;
       await tester.pumpAndSettle();
-      for (final step in ['Timeline', 'Text', 'Audio', 'Export', 'Place']) {
+      for (final step in ['Clips', 'Audio', 'Scene']) {
         await tester.tap(find.text(step).last);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: '$size $step');
@@ -166,6 +177,8 @@ void main() {
     'keyboard gives the inspector space while preserving the focused field',
     (tester) async {
       await open(tester);
+      await tester.tap(find.text('Scene'));
+      await tester.pumpAndSettle();
       final field = find.widgetWithText(TextField, 'Place name');
       await tester.ensureVisible(field);
       await tester.tap(field);
@@ -173,14 +186,14 @@ void main() {
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
       addTearDown(tester.view.resetViewInsets);
       await tester.pumpAndSettle();
-      expect(find.byType(CreationSteps), findsNothing);
+      expect(find.byType(EditorNavigation), findsNothing);
       expect(find.byType(TimelinePreview), findsNothing);
       await tester.enterText(field, 'Keyboard edit');
       tester.view.resetViewInsets();
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
-      expect(find.byType(CreationSteps), findsOneWidget);
-      await tester.tap(find.byTooltip('Save project'));
+      expect(find.byType(EditorNavigation), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 800));
       await tester.pumpAndSettle();
       expect((await store.restore()).place.name, 'Keyboard edit');
       expect(tester.takeException(), isNull);
@@ -191,10 +204,12 @@ void main() {
     tester,
   ) async {
     await open(tester);
+    await tester.tap(find.text('Scene'));
+    await tester.pumpAndSettle();
     final field = find.widgetWithText(TextField, 'Place name');
     await tester.ensureVisible(field);
     await tester.enterText(field, 'Weekend cafe');
-    await tester.tap(find.byTooltip('Save project'));
+    await tester.pump(const Duration(milliseconds: 800));
     await tester.pumpAndSettle();
     expect((await store.restore()).place.name, 'Weekend cafe');
     await tester.pumpWidget(const SizedBox());
@@ -226,11 +241,11 @@ void main() {
     );
     await store.save(p);
     await open(tester);
-    await tester.tap(find.text('Timeline').last);
+    await tester.tap(find.text('Clips').last);
     await tester.pumpAndSettle();
     expect(find.text('7 clips · 28.0 seconds'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.byTooltip('Remove clip 1'),
+      find.text('Remove clip'),
       150,
       scrollable: find
           .byWidgetPredicate(
@@ -238,7 +253,7 @@ void main() {
           )
           .first,
     );
-    await tester.tap(find.byTooltip('Remove clip 1'));
+    await tester.tap(find.text('Remove clip'));
     await tester.pumpAndSettle();
     await tester.drag(
       find.byWidgetPredicate(
@@ -249,7 +264,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('6 clips · 27.0 seconds'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await tester.tap(find.byTooltip('Save project'));
+    await tester.pump(const Duration(milliseconds: 800));
     await tester.pumpAndSettle();
     expect((await store.restore()).clips.first.name, 'Photo 1');
     await tester.pumpWidget(const SizedBox());

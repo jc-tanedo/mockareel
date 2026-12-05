@@ -61,7 +61,13 @@ void main() {
       await tester.pumpAndSettle();
       MapsEditorScaffold editor() =>
           tester.widget(find.byType(MapsEditorScaffold));
-      editor().onChanged();
+      await tester.tap(find.text('Scene'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Place name'),
+        'Draft',
+      );
+
       await tester.pump();
       await nav.currentState!.maybePop();
       await tester.pump();
@@ -69,13 +75,14 @@ void main() {
       expect(store.attempts, 1);
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.textContaining('Could not save project'), findsOneWidget);
-      editor().onMenuSelected('projects');
-      await tester.pump();
-      expect(editor().dirty, isTrue);
       await tester.tap(find.byTooltip('Back to projects'));
       await tester.pump();
       expect(editor().dirty, isTrue);
+      expect(find.text('Retry'), findsOneWidget);
       store.fail = false;
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(find.text('Retry'), findsNothing);
       await nav.currentState!.maybePop();
       await tester.pumpAndSettle();
       expect(find.byType(MapsEditorScaffold), findsNothing);
@@ -258,14 +265,14 @@ void main() {
       expect(
         tester
             .widget<FilledButton>(
-              find.widgetWithText(FilledButton, 'Render MP4'),
+              find.widgetWithText(FilledButton, 'Export video'),
             )
             .onPressed,
         isNull,
       );
-      await tester.ensureVisible(find.text('View location'));
+      await tester.ensureVisible(find.text('Set location'));
       await tester.pump();
-      await tester.tap(find.text('View location'));
+      await tester.tap(find.text('Set location'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(

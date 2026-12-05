@@ -1,7 +1,7 @@
 # Streetview journey
 
 Choose **Streetview journey** in the template gallery. Add photos, videos or
-supported GIFs in Timeline. In Place, select each media item, find its location
+supported GIFs in **Clips**. Select a clip, choose **Set location**, find its location
 using the existing key-free Maps browser, and capture the map. Place name,
 address, category, rating and suggested action buttons remain editable.
 The capture button appears only after a Maps search result has been selected for that media.
@@ -68,7 +68,7 @@ come from the selected map; output theme changes the interface, not map pixels.
 
 ## Media effects
 
-Use the **Media effects** card for the selected media in Place or Timeline → Motion.
+Open **Clip tools** for the selected clip to find **Media effects**.
 Enable **Lens effect**, choose **Fisheye** or **Pincushion**, and adjust its
 strength from 0–100%. For photos, use **Add blur spot** to
 create up to eight feathered circular spots. Drag a circle on the source preview,

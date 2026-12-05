@@ -13,8 +13,13 @@ abstract final class OrbitSceneLoader {
   /// A scene whose atlas is ready for the first captured frame.
   static Future<OrbitScene> loadForExport(String path) async {
     final scene = await load(path);
+    await warmAtlas(scene);
+    return scene;
+  }
+
+  static Future<void> warmAtlas(OrbitScene scene) async {
     final bytes = scene.atlas;
-    if (bytes == null) return scene;
+    if (bytes == null) return;
     final image = MemoryImage(bytes);
     final done = Completer<void>();
     final stream = image.resolve(ImageConfiguration.empty);
@@ -33,7 +38,6 @@ abstract final class OrbitSceneLoader {
     } finally {
       stream.removeListener(listener);
     }
-    return scene;
   }
 
   static OrbitScene? cached(String path) => _cache[path];
@@ -72,5 +76,22 @@ abstract final class OrbitSceneLoader {
     }
     if (_cache.length >= 4) _cache.remove(_cache.keys.first);
     return _cache[path] = scene;
+  }
+}
+
+/// Retains geometry for the full capture. Atlases are warmed again for the
+/// current frame because decoded Flutter images have their own cache budget.
+class OrbitExportScenes {
+  final _scenes = <String, OrbitScene>{};
+
+  OrbitScene? sceneFor(String? path) => _scenes[path];
+
+  Future<OrbitScene> load(String path) async =>
+      _scenes[path] ??= await OrbitSceneLoader.load(path);
+
+  Future<OrbitScene> prepareFrame(String path) async {
+    final scene = await load(path);
+    await OrbitSceneLoader.warmAtlas(scene);
+    return scene;
   }
 }

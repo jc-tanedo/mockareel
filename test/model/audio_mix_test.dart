@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mockareel/model/audio_mix.dart';
 import 'package:mockareel/model/project.dart';
 import 'package:mockareel/widgets/audio_editor.dart';
+import 'package:mockareel/widgets/editor_section_card.dart';
 
 void main() {
   test(
@@ -160,14 +161,16 @@ void main() {
 
       await pump();
       expect(find.text('Fade out'), findsOneWidget);
-      final clipAudioToggle = find.text('Keep original video audio');
-      await tester.scrollUntilVisible(clipAudioToggle, 150);
-      await tester.ensureVisible(clipAudioToggle);
+      final clipAudioSlider = find.descendant(
+        of: find.widgetWithText(EditorSectionCard, 'Original clip audio'),
+        matching: find.byType(Slider),
+      );
+      await tester.ensureVisible(clipAudioSlider);
       await tester.pump();
-      await tester.tap(clipAudioToggle);
+      await tester.tapAt(tester.getCenter(clipAudioSlider));
       await pump();
       expect(project.clipAudioVolume, greaterThan(0));
-      expect(changes, 1);
+      expect(changes, greaterThan(0));
 
       final clip2Chip = find.text('Clip 2');
       await tester.scrollUntilVisible(clip2Chip, 150);

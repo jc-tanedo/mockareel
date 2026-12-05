@@ -24,6 +24,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Scene'));
+      await tester.pumpAndSettle();
       final field = find.widgetWithText(TextFormField, 'Search query');
       await tester.showKeyboard(field);
       final editable = find.descendant(

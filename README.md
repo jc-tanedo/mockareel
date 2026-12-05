@@ -18,7 +18,7 @@
 
 Mockareel is a Flutter editor for 9:16 videos that recreate familiar app interfaces. Choose a template, add your media, customize the UI, and export a reel. Projects save locally and can be shared as portable backups.
 
-> **New in 0.17:** Streetview 3D building orbits with multi-wall placement and tap-to-pick walls, 60 fps Material 3 Expressive motion, source clip audio mixing with music fade-out, and live video in FYP app launch/close exports. [Releases](https://github.com/jc-tanedo/mockareel/releases).
+> **New in 0.18:** A shared Clips, Scene, and Audio editor, simpler export controls, original clip audio with music fade-out, live Feed app launch and close, and Streetview 3D wall picking from the preview. [Releases](https://github.com/jc-tanedo/mockareel/releases).
 
 ## Templates
 
@@ -35,7 +35,7 @@ All templates support photos, trimmed video, animated GIFs with timing/loop cont
 
 1. Install an APK from [Releases](https://github.com/jc-tanedo/mockareel/releases) or the run summary of an [Android debug build](https://github.com/jc-tanedo/mockareel/actions/workflows/android-debug.yml). Earlier previews remain on [`apk-preview`](https://github.com/jc-tanedo/mockareel/tree/apk-preview).
 2. Select **New project**, choose a template, and add your photos or videos.
-3. Follow the numbered editor steps, preview the sequence, and select **Render MP4**.
+3. Arrange your media in **Clips**, preview the result, then select **Export → Export video**.
 
 [Full user guide →](docs/user-guide.md)
 

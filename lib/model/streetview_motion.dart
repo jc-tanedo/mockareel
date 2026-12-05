@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:typed_data';
 import 'm3_motion.dart';
 import 'project.dart';
 import 'streetview_layout.dart';
@@ -16,6 +17,12 @@ class StreetviewPose {
       180 + offsetX + scale * cos(yaw) * centeredX / w,
       320 + scale * centeredY / w,
     );
+  }
+
+  List<double> get nativeMatrix {
+    final k = perspective * 180 * sin(yaw);
+    final tx = offsetX / 180;
+    return [scale * cos(yaw) - tx * k, 0, tx, 0, scale, 0, -k, 0, 1];
   }
 }
 
@@ -46,12 +53,16 @@ abstract final class StreetviewMotion {
     return StreetviewPose(scale, yaw, offsetX);
   }
 
-  static Map<String, dynamic> native(ReelClip c) => {
-    'zoom': c.streetview.slowZoom ? c.streetview.zoomAmount : 0.0,
-    'pan': c.streetview.slowPan ? c.streetview.panAmount : 0.0,
-    'turn': c.streetview.turntable ? c.streetview.turntableDegrees : 0.0,
-    'turnReverse': c.streetview.turntable && c.streetview.turntableReverse,
-  };
+  static Float32List nativeFrames(ReelClip clip) {
+    final count = active(clip)
+        ? max(1, (clip.duration * M3Motion.exportFps).ceil())
+        : 1;
+    final frames = Float32List(count * 9);
+    for (var i = 0; i < count; i++) {
+      frames.setAll(i * 9, at(clip, i / M3Motion.exportFps).nativeMatrix);
+    }
+    return frames;
+  }
 }
 
 /// Deterministic M3 Container Transform geometry & decoupled fade choreography
@@ -159,11 +170,17 @@ abstract final class StreetviewContainerMotion {
     );
   }
 
-  static Map<String, dynamic> nativeExpand(double duration) => {
-    'duration': duration,
-    'left': StreetviewLayout.thumbnailLeft,
-    'top': StreetviewLayout.thumbnailTop,
-    'width': StreetviewLayout.thumbnailWidth,
-    'height': StreetviewLayout.thumbnailHeight,
-  };
+  static Float32List nativeExpandFrames(double duration) {
+    final count = (duration * M3Motion.exportFps).ceil();
+    final frames = Float32List(count * 3);
+    for (var i = 0; i < count; i++) {
+      final pose = expandAt(i / M3Motion.exportFps, duration);
+      frames.setAll(i * 3, [
+        max(pose.width / 360, pose.height / 640),
+        2 * (pose.left + pose.width / 2) / 360 - 1,
+        1 - 2 * (pose.top + pose.height / 2) / 640,
+      ]);
+    }
+    return frames;
+  }
 }

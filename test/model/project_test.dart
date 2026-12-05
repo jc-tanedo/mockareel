@@ -1,11 +1,41 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mockareel/model/feed.dart';
 import 'package:mockareel/model/project.dart';
 import 'package:mockareel/services/project_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('Feed project timing includes the search intro and home outro', () {
+    final project = ReelProject(
+      template: 'tiktok-feed',
+      feed: FeedSettings(
+        search: 'Coffee',
+        typingSeconds: 1.5,
+        loadingSeconds: .5,
+        homeSeconds: 1,
+        closeToHome: true,
+      ),
+      clips: [
+        for (final duration in [1.0, 2.0])
+          ReelClip(
+            id: '$duration',
+            path: 'coffee.jpg',
+            name: 'Coffee',
+            isVideo: false,
+            duration: duration,
+          ),
+      ],
+    );
+
+    expect(project.startOf(0), 2);
+    expect(project.startOf(1), 3);
+    expect(project.clipAt(2.99), 0);
+    expect(project.clipAt(3), 1);
+    expect(project.clipAt(5), 1);
+    expect(project.duration, closeTo(6.45, .000001));
+  });
   test('trim and duration stay within a video, including subsecond clips', () {
     final clip = ReelClip(
       id: 'x',

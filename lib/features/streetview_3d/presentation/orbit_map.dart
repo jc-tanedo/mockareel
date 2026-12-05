@@ -29,6 +29,25 @@ class OrbitMap extends StatelessWidget {
   );
 }
 
+class OrbitSceneScope extends InheritedWidget {
+  final OrbitExportScenes scenes;
+  const OrbitSceneScope({
+    super.key,
+    required this.scenes,
+    required super.child,
+  });
+
+  static OrbitScene? sceneFor(BuildContext context, String? path) {
+    if (path == null) return null;
+    final scope = context.dependOnInheritedWidgetOfExactType<OrbitSceneScope>();
+    return scope?.scenes.sceneFor(path) ?? OrbitSceneLoader.cached(path);
+  }
+
+  @override
+  bool updateShouldNotify(OrbitSceneScope oldWidget) =>
+      scenes != oldWidget.scenes;
+}
+
 class OrbitSceneBuilder extends StatefulWidget {
   final String? path;
   final Widget Function(OrbitScene? scene, bool failed) builder;
@@ -44,26 +63,25 @@ class OrbitSceneBuilder extends StatefulWidget {
 class _OrbitSceneBuilderState extends State<OrbitSceneBuilder> {
   Future<OrbitScene>? _load() =>
       widget.path == null ? null : OrbitSceneLoader.load(widget.path!);
-  late var scene = _load();
+  Future<OrbitScene>? _scene;
   @override
   void didUpdateWidget(OrbitSceneBuilder old) {
     super.didUpdateWidget(old);
-    if (old.path != widget.path) scene = _load();
+    if (old.path != widget.path) _scene = null;
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<OrbitScene>(
-    future: scene,
-    builder: (context, snapshot) => widget.builder(
-      widget.path == null
-          ? null
-          : OrbitSceneLoader.cached(widget.path!) ??
-                (snapshot.connectionState == ConnectionState.done
-                    ? snapshot.data
-                    : null),
-      snapshot.hasError,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final prepared = OrbitSceneScope.sceneFor(context, widget.path);
+    if (prepared != null) return widget.builder(prepared, false);
+    return FutureBuilder<OrbitScene>(
+      future: _scene ??= _load(),
+      builder: (context, snapshot) => widget.builder(
+        snapshot.connectionState == ConnectionState.done ? snapshot.data : null,
+        snapshot.hasError,
+      ),
+    );
+  }
 }
 
 class OrbitMapView extends StatelessWidget {

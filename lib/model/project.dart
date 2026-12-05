@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'feed.dart';
+import 'feed_timeline.dart';
 import 'ids.dart';
 import 'place_details.dart';
 import 'reel_clip.dart';
@@ -240,26 +241,32 @@ class ReelProject implements StreetviewJourney {
     return clips.isEmpty ? null : clips.first;
   }
 
-  double get duration => isStreetview
-      ? StreetviewTimeline.duration(this)
-      : clips.fold(0, (sum, clip) => sum + clip.duration);
+  double get duration {
+    if (isFeed) return FeedTimeline.duration(this);
+    if (isStreetview) return StreetviewTimeline.duration(this);
+    return clips.fold(0, (sum, clip) => sum + clip.duration);
+  }
+
   int clipAt(double seconds) {
+    if (clips.isEmpty) return -1;
+    if (isFeed) return FeedTimeline.at(this, seconds).postIndex;
     if (isStreetview) {
-      return clips.isEmpty
-          ? -1
-          : StreetviewTimeline.at(this, seconds).mediaIndex;
+      return StreetviewTimeline.at(this, seconds).mediaIndex;
     }
     var end = 0.0;
     for (var i = 0; i < clips.length; i++) {
       end += clips[i].duration;
       if (seconds < end) return i;
     }
-    return clips.isEmpty ? -1 : clips.length - 1;
+    return clips.length - 1;
   }
 
-  double startOf(int index) => isStreetview
-      ? StreetviewTimeline.mediaStart(this, index)
-      : clips.take(index).fold(0, (sum, c) => sum + c.duration);
+  double startOf(int index) {
+    if (isFeed) return FeedTimeline.postStart(this, index);
+    if (isStreetview) return StreetviewTimeline.mediaStart(this, index);
+    return clips.take(index).fold(0, (sum, c) => sum + c.duration);
+  }
+
   factory ReelProject.fromJson(Map<String, dynamic> json) => ReelProject(
     id: json['id'] as String?,
     title: json['title'] as String? ?? 'My place reel',

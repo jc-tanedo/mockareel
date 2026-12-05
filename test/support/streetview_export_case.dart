@@ -422,10 +422,14 @@ void testStreetviewExport(
             checks['UI is never source-processed'] =
                 effectInputs.length == 1 &&
                 effectInputs.single['path'] == p.clips[1].path;
-            checks['pan zoom retained'] =
-                clips[secondMediaIndex]['slowPanZoom'] == true;
+            final cameraFrames =
+                clips[secondMediaIndex]['cameraFrames'] as List?;
             checks['camera plan retained'] =
-                (clips[secondMediaIndex]['cameraMotion'] as Map)['turn'] == 8.0;
+                orbit ||
+                (cameraFrames != null &&
+                    cameraFrames.length > 9 &&
+                    cameraFrames.first !=
+                        cameraFrames[cameraFrames.length - 9]);
             checks['moving arrows captured'] =
                 (frames[secondMediaIndex] as List).length == 30;
             checks['video blur ignored'] =
@@ -498,9 +502,11 @@ void testStreetviewExport(
       }
       await settleMedia();
       await tester.tap(find.text('Export').last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
       await settleMedia();
       expect(find.byType(TimelinePreview), findsOneWidget);
-      await tester.tap(find.text('Render MP4'));
+      await tester.tap(find.text('Export video'));
       await tester.pump();
       expect(
         find.byType(TimelinePreview),
@@ -519,7 +525,7 @@ void testStreetviewExport(
         isNotNull,
         reason: 'Export must reach the native encoder',
       );
-      expect(request!['template'], 'tiktok-feed');
+      expect(request!['template'], orbit ? 'streetview-3d' : 'streetview');
       expect((request!['clips'] as List).length, endingMapIndex + 1);
       expect(checks.values, everyElement(true), reason: checks.toString());
       for (

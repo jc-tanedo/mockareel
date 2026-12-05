@@ -374,7 +374,7 @@ class ReelRenderer(private val context: Context) : MethodChannel.MethodCallHandl
             override fun isUnityUntil(samplePosition: Long, sampleRate: Int): Long = C.TIME_UNSET
         }))
 
-    private fun buildFeedItems(
+    private fun buildSceneItems(
         clips: List<Map<String, Any>>, overlays: List<String>, posters: List<String>, cache: PosterCache,
         frames: List<List<String>>, transitions: List<Number>, overlayDurations: List<Number>,
         clipAudioVolume: Float, fileHasAudio: (String) -> Boolean,
@@ -427,38 +427,41 @@ class ReelRenderer(private val context: Context) : MethodChannel.MethodCallHandl
                     MatrixTransformation { timeUs ->
                         clock.begin(timeUs)
                         val localElapsed = sceneOffset + clock.elapsed(timeUs)
-                        val entry = FeedMotion.entry(localElapsed, transition)
+                        val entryFrames = clip["entryFrames"] as? FloatArray
+                        val entry = if (entryFrames != null && localElapsed < transition) {
+                            StreetviewMotion.frame(entryFrames, localElapsed, 1)[0]
+                        } else 0f
                         Matrix().apply {
-                            val camera = clip["cameraMotion"] as? Map<String, Any>
+                            val cameraFrames = clip["cameraFrames"] as? FloatArray
                             val planeFrames = clip["orbitPlaneFrames"] as? List<*>
                             if (!planeFrames.isNullOrEmpty()) {
                                 val frame = (localElapsed * M3Motion.EXPORT_FPS).roundToInt().coerceIn(0, planeFrames.lastIndex)
                                 val coefficients = planeFrames[frame] as List<*>
                                 setValues(FloatArray(9) { (coefficients[it] as Number).toFloat() })
-                            } else if (camera != null) {
-                                setValues(StreetviewMotion.matrix(localElapsed, total, camera))
-                            } else if (clip["slowPanZoom"] == true) {
-                                val t = (localElapsed / total).coerceIn(0.0, 1.0).toFloat()
-                                postScale(1 + t * .06f, 1 + t * .06f)
-                                postTranslate(-2 * t * 8 / 360f, 0f)
+                            } else if (cameraFrames != null && cameraFrames.isNotEmpty()) {
+                                setValues(StreetviewMotion.frame(cameraFrames, localElapsed, 9))
                             }
-                            val expand = clip["containerExpand"] as? Map<String, Any>
-                            if (expand != null) {
-                                val expandDur = (expand["duration"] as? Number)?.toDouble() ?: 0.0
-                                if (expandDur > 0.0 && localElapsed < expandDur) {
-                                    val tr = StreetviewMotion.expandTransform(localElapsed, expandDur, expand)
-                                    postScale(tr[0], tr[0])
-                                    postTranslate(tr[1], tr[2])
-                                }
+                            val expand = clip["containerExpand"] as? Map<*, *>
+                            val expandDur = (expand?.get("duration") as? Number)?.toDouble() ?: 0.0
+                            val expandFrames = expand?.get("frames") as? FloatArray
+                            if (expandFrames != null && expandFrames.isNotEmpty() && localElapsed < expandDur) {
+                                val tr = StreetviewMotion.frame(expandFrames, localElapsed, 3)
+                                postScale(tr[0], tr[0])
+                                postTranslate(tr[1], tr[2])
                             }
                             val searchEnter = (clip["searchEnterDuration"] as? Number)?.toDouble() ?: 0.0
-                            if (searchEnter > 0.0 && localElapsed < searchEnter) {
-                                val s = FeedMotion.searchEnterScale(localElapsed, searchEnter)
-                                postScale(s, s)
+                            val searchFrames = clip["searchFrames"] as? FloatArray
+                            if (searchFrames != null && localElapsed < searchEnter) {
+                                val scale = StreetviewMotion.frame(searchFrames, localElapsed, 1)[0]
+                                postScale(scale, scale)
                             }
-                            val windowMotion = clip["windowMotion"] as? Map<String, Any>
-                            if (windowMotion != null) {
-                                val tr = FeedMotion.windowTransform(localElapsed, total, windowMotion)
+                            val windowFrames = clip["windowMotion"] as? FloatArray
+                            if (windowFrames != null) {
+                                val tr = if (localElapsed >= total) {
+                                    windowFrames.copyOfRange(windowFrames.size - 3, windowFrames.size)
+                                } else {
+                                    StreetviewMotion.frame(windowFrames, localElapsed, 3, windowFrames.size / 3 - 1)
+                                }
                                 postScale(tr[0], tr[0])
                                 postTranslate(tr[1], tr[2])
                             }
@@ -491,11 +494,13 @@ class ReelRenderer(private val context: Context) : MethodChannel.MethodCallHandl
         val ends = requireNotNull(call.argument<List<String>>("endPosters"))
         require(starts.size == clips.size && ends.size == clips.size) { "Missing scene thumbnails" }
         val layout = SheetLayout.from(requireNotNull(call.argument<Map<String, Number>>("layout")))
-        val slideSeconds = call.argument<Number>("slideSeconds")?.toDouble() ?: .48
         val introFrames = call.argument<List<String>>("introFrames") ?: emptyList()
         val slideFrames = call.argument<List<List<String>>>("slideFrames") ?: emptyList()
         val introSeconds = call.argument<Number>("sheetIntroSeconds")?.toDouble() ?: 0.0
         require(introSeconds.isFinite() && introSeconds in 0.0..2.0) { "Invalid reveal duration" }
+        val introOffsets = call.argument<FloatArray>("introOffsets") ?: floatArrayOf()
+        require(introOffsets.size == introFrames.size) { "Invalid opening frame plan" }
+        val intro = SheetMotion(introSeconds, introOffsets)
         introFrames.forEach { require(File(it).isFile) { "An intro frame is missing" } }
         slideFrames.flatten().forEach { require(File(it).isFile) { "A slide frame is missing" } }
         val backgroundColor = call.argument<Number>("backgroundColor")?.toInt() ?: android.graphics.Color.WHITE
@@ -516,69 +521,77 @@ class ReelRenderer(private val context: Context) : MethodChannel.MethodCallHandl
         pending = result
         val cache = PosterCache(); posterCache = cache
         var anyClipAudio = false
-        val items = if (call.argument<String>("template") == "tiktok-feed") {
-            val (built, hasAudio) = buildFeedItems(clips, overlays, starts, cache,
-                call.argument<List<List<String>>>("sceneFrames") ?: emptyList(),
+        val sceneFrames = call.argument<List<List<String>>>("sceneFrames")
+        val items = if (sceneFrames != null) {
+            val (built, hasAudio) = buildSceneItems(clips, overlays, starts, cache,
+                sceneFrames,
                 call.argument<List<Number>>("transitions") ?: emptyList(),
                 call.argument<List<Number>>("overlayDurations") ?: emptyList(),
                 clipAudioVolume, fileHasAudio)
             anyClipAudio = hasAudio
             built
-        } else clips.mapIndexed { index, clip ->
-            val sceneStart = globalStart
-            globalStart += (clip["duration"] as Number).toDouble()
-            val durationMs = ((clip["duration"] as Number).toDouble() * 1000).toLong()
-            require(durationMs in 1..30000) { "Invalid clip duration" }
-            val isVideo = clip["isVideo"] == true
-            val clipPath = clip["path"] as String
-            val keepClipAudio = isVideo && clip["muted"] != true && clip["keepAudio"] != false &&
-                clipAudioVolume > 0f && fileHasAudio(clipPath)
-            val clipAudioProcessors = if (keepClipAudio) {
-                anyClipAudio = true
-                constantGain(clipAudioVolume)
-            } else {
-                emptyList()
+        } else {
+            val slideTransitions = requireNotNull(call.argument<List<Number>>("slideTransitions"))
+            require(slideTransitions.size == clips.size) { "Invalid card transition plan" }
+            val spring = requireNotNull(call.argument<List<Number>>("slideSpring"))
+            require(spring.size == 3) { "Invalid card motion curve" }
+            val scroll = ScrollMotion(M3Spring(spring[0].toDouble(), spring[1].toDouble(), spring[2].toDouble()))
+            clips.mapIndexed { index, clip ->
+                val sceneStart = globalStart
+                globalStart += (clip["duration"] as Number).toDouble()
+                val durationMs = ((clip["duration"] as Number).toDouble() * 1000).toLong()
+                require(durationMs in 1..30000) { "Invalid clip duration" }
+                val isVideo = clip["isVideo"] == true
+                val clipPath = clip["path"] as String
+                val keepClipAudio = isVideo && clip["muted"] != true && clip["keepAudio"] != false &&
+                    clipAudioVolume > 0f && fileHasAudio(clipPath)
+                val clipAudioProcessors = if (keepClipAudio) {
+                    anyClipAudio = true
+                    constantGain(clipAudioVolume)
+                } else {
+                    emptyList()
+                }
+                val media = MediaItem.Builder().setUri(Uri.fromFile(File(clipPath)))
+                if (isVideo) {
+                    val startMs = ((clip["trimStart"] as Number).toDouble() * 1000).toLong()
+                    media.setClippingConfiguration(MediaItem.ClippingConfiguration.Builder()
+                        .setStartPositionMs(startMs).setEndPositionMs(startMs + durationMs).build())
+                } else { media.setImageDurationMs(durationMs) }
+                val overlayFile = File(overlays[index])
+                require(overlayFile.isFile) { "Could not read the place overlay" }
+                val card = cards[index]
+                val (sourceWidth, sourceHeight) = cache.dimensions(starts[index])
+                val aspect = sourceWidth.toFloat() / sourceHeight
+                val cardAspect = card.width / card.height
+                val fractionX = min(1f, cardAspect / aspect) / card.zoom
+                val fractionY = min(1f, aspect / cardAspect) / card.zoom
+                val centerX = card.panX * (1 - fractionX)
+                val transition = slideTransitions[index].toDouble()
+                val clock = ClipClock()
+                val cardWidth = max(2, (card.width / 2).roundToInt() * 2)
+                val cardHeight = max(2, (card.height / 2).roundToInt() * 2)
+                val effects = mutableListOf<androidx.media3.common.Effect>(
+                    Crop(centerX - fractionX, centerX + fractionX, -fractionY, fractionY),
+                    Presentation.createForWidthAndHeight(cardWidth, cardHeight, Presentation.LAYOUT_SCALE_TO_FIT),
+                    Presentation.createForWidthAndHeight(layout.width, layout.height, Presentation.LAYOUT_SCALE_TO_FIT),
+                    MatrixTransformation { timeUs ->
+                        clock.begin(timeUs)
+                        val entry = if (index == 0) 0f else scroll.entryOffset(cards[index - 1].width, layout.gap, clock.elapsed(timeUs), transition)
+                        val scale = card.width / layout.width
+                        val x = 2 * (layout.gallery.left + entry + card.width / 2) / layout.width - 1
+                        val shift = intro.offset(sceneStart + clock.elapsed(timeUs)) * layout.scale
+                        val y = 1 - 2 * (layout.gallery.centerY() + shift) / layout.height
+                        Matrix().apply { postScale(scale, scale); postTranslate(x, y) }
+                    },
+                    OverlayEffect(listOf(ScrollOverlay(layout, cards, index, transition, overlayFile.path, cache, clock, sceneStart, durationMs / 1000.0, intro, scroll, introFrames, backgroundColor, progressColor, slideFrames.getOrElse(index) { emptyList() })))
+                )
+                val itemBuilder = EditedMediaItem.Builder(media.build())
+                    .setFrameRate(M3Motion.EXPORT_FPS)
+                    .setRemoveAudio(!keepClipAudio)
+                    .setEffects(Effects(clipAudioProcessors, effects))
+                if (!isVideo) itemBuilder.setDurationUs(durationMs * 1000L)
+                itemBuilder.build()
             }
-            val media = MediaItem.Builder().setUri(Uri.fromFile(File(clipPath)))
-            if (isVideo) {
-                val startMs = ((clip["trimStart"] as Number).toDouble() * 1000).toLong()
-                media.setClippingConfiguration(MediaItem.ClippingConfiguration.Builder()
-                    .setStartPositionMs(startMs).setEndPositionMs(startMs + durationMs).build())
-            } else { media.setImageDurationMs(durationMs) }
-            val overlayFile = File(overlays[index])
-            require(overlayFile.isFile) { "Could not read the place overlay" }
-            val card = cards[index]
-            val (sourceWidth, sourceHeight) = cache.dimensions(starts[index])
-            val aspect = sourceWidth.toFloat() / sourceHeight
-            val cardAspect = card.width / card.height
-            val fractionX = min(1f, cardAspect / aspect) / card.zoom
-            val fractionY = min(1f, aspect / cardAspect) / card.zoom
-            val centerX = card.panX * (1 - fractionX)
-            val transition = if (index == 0) 0.0 else min(slideSeconds, durationMs / 1000.0 * .45)
-            val clock = ClipClock()
-            val cardWidth = max(2, (card.width / 2).roundToInt() * 2)
-            val cardHeight = max(2, (card.height / 2).roundToInt() * 2)
-            val effects = mutableListOf<androidx.media3.common.Effect>(
-                Crop(centerX - fractionX, centerX + fractionX, -fractionY, fractionY),
-                Presentation.createForWidthAndHeight(cardWidth, cardHeight, Presentation.LAYOUT_SCALE_TO_FIT),
-                Presentation.createForWidthAndHeight(layout.width, layout.height, Presentation.LAYOUT_SCALE_TO_FIT),
-                MatrixTransformation { timeUs ->
-                    clock.begin(timeUs)
-                    val entry = if (index == 0) 0f else ScrollMotion.entryOffset(cards[index - 1].width, layout.gap, clock.elapsed(timeUs), transition)
-                    val scale = card.width / layout.width
-                    val x = 2 * (layout.gallery.left + entry + card.width / 2) / layout.width - 1
-                    val shift = SheetMotion.offset(SheetMotion.sampleTime(sceneStart + clock.elapsed(timeUs), introSeconds, introFrames.size), introSeconds) * layout.scale
-                    val y = 1 - 2 * (layout.gallery.centerY() + shift) / layout.height
-                    Matrix().apply { postScale(scale, scale); postTranslate(x, y) }
-                },
-                OverlayEffect(listOf(ScrollOverlay(layout, cards, index, transition, overlayFile.path, cache, clock, sceneStart, durationMs / 1000.0, introSeconds, introFrames, backgroundColor, progressColor, slideFrames.getOrElse(index) { emptyList() })))
-            )
-            val itemBuilder = EditedMediaItem.Builder(media.build())
-                .setFrameRate(M3Motion.EXPORT_FPS)
-                .setRemoveAudio(!keepClipAudio)
-                .setEffects(Effects(clipAudioProcessors, effects))
-            if (!isVideo) itemBuilder.setDurationUs(durationMs * 1000L)
-            itemBuilder.build()
         }
         val primarySequence = if (anyClipAudio) {
             EditedMediaItemSequence.withAudioAndVideoFrom(items)
@@ -590,14 +603,10 @@ class ReelRenderer(private val context: Context) : MethodChannel.MethodCallHandl
         if (music != null) {
             val path = music["path"] as String
             require(File(path).isFile) { "The music file is missing. Replace or remove it in Audio." }
-            val info = inspect(path)
-            require(info["hasAudio"] == true) { "The selected file has no audio track" }
-            val sourceMs = ((info["duration"] as Double) * 1000).toLong()
-            val startMs = (((music["trimStart"] as? Number)?.toDouble() ?: 0.0) * 1000).toLong().coerceIn(0, max(0, sourceMs - 100))
-            val reelMs = clips.sumOf { ((it["duration"] as Number).toDouble() * 1000).toLong() }
             val volume = ((music["volume"] as? Number)?.toFloat() ?: .7f).coerceIn(0f, 1f)
             val fadeOutMs = ((music["fadeOutSeconds"] as? Number)?.toDouble() ?: 0.0).coerceIn(0.0, 5.0) * 1000.0
-            val segments = AudioMix.planMusicSegments(sourceMs, startMs, reelMs, music["loop"] != false)
+            @Suppress("UNCHECKED_CAST")
+            val segments = AudioMix.decodeMusicSegments(music.getValue("segments") as List<Map<String, Number>>)
             if (segments.isNotEmpty()) {
                 val totalAudioMs = segments.last().let { it.timelineOffsetMs + (it.endMs - it.startMs) }.toDouble()
                 val musicItems = segments.map { seg ->

@@ -135,9 +135,7 @@ class FeedCanvas extends StatelessWidget {
       final searchU = inSearchHandoff
           ? (elapsed / searchExit).clamp(0.0, 1.0)
           : 1.0;
-      final postScale = inSearchHandoff
-          ? M3Motion.lerp(0.94, 1.0, M3Motion.defaultSpatial.eval(searchU))
-          : 1.0;
+      final postScale = FeedTimeline.searchEnterScale(searchU);
 
       if (!overlayOnly) {
         children.add(

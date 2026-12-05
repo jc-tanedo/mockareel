@@ -202,6 +202,19 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Scene'));
+      await tester.pumpAndSettle();
+      final homeSettings = find.text('Home screen & status bar');
+      final scroll = find
+          .descendant(
+            of: find.byKey(const ValueKey('feed-scene-controls')),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.scrollUntilVisible(homeSettings, 120, scrollable: scroll);
+      await tester.pumpAndSettle();
+      await tester.tap(homeSettings);
+      await tester.pumpAndSettle();
       final picker = find.byType(DropdownButtonFormField<HomeOs>);
       await tester.scrollUntilVisible(
         picker,

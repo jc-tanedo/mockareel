@@ -1,4 +1,3 @@
-import '../model/feed_timeline.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../model/project.dart';
@@ -39,7 +38,7 @@ class AudioEditor extends StatelessWidget {
                 importing
                     ? 'Importing audio…'
                     : m == null
-                    ? 'Choose background music'
+                    ? 'Add music'
                     : 'Replace music',
               ),
             ),
@@ -80,7 +79,7 @@ class AudioEditor extends StatelessWidget {
                     ),
                   ),
                   subtitle: Text(
-                    '${m.sourceDuration.toStringAsFixed(1)}s source · ${(project.isFeed ? FeedTimeline.duration(project) : project.duration).toStringAsFixed(1)}s reel',
+                    '${m.sourceDuration.toStringAsFixed(1)}s source · ${project.duration.toStringAsFixed(1)}s reel',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colors.onSurfaceVariant,
                     ),
@@ -115,8 +114,59 @@ class AudioEditor extends StatelessWidget {
               ),
             ] else
               Text(
-                'Add music from your device, or continue to Export for a silent reel.',
+                'Add a track from your device.',
                 style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                  height: 1.5,
+                ),
+              ),
+          ],
+        ),
+        EditorSectionCard(
+          title: const Text('Original clip audio'),
+          subtitle: const Text(
+            'Mix source audio from video clips with your soundtrack',
+          ),
+          children: [
+            EditorSlider(
+              label: 'Clip audio volume',
+              valueLabel: '${(project.clipAudioVolume * 100).round()}%',
+              value: project.clipAudioVolume,
+              min: 0,
+              max: 1,
+              onChanged: (v) {
+                project.clipAudioVolume = v < .02 ? 0 : v;
+                onChanged();
+              },
+            ),
+            if (project.clipAudioVolume > 0 &&
+                project.clips.any((c) => c.isVideo && !c.isGif))
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (var i = 0; i < project.clips.length; i++)
+                    if (project.clips[i].isVideo && !project.clips[i].isGif)
+                      FilterChip(
+                        selected: !project.clips[i].muted,
+                        avatar: Icon(
+                          project.clips[i].muted
+                              ? Icons.volume_off
+                              : Icons.volume_up,
+                          size: 16,
+                        ),
+                        label: Text('Clip ${i + 1}'),
+                        onSelected: (_) {
+                          project.clips[i].muted = !project.clips[i].muted;
+                          onChanged();
+                        },
+                      ),
+                ],
+              )
+            else
+              Text(
+                'Photos and GIFs are silent; video clips will play at this volume.',
+                style: theme.textTheme.bodySmall?.copyWith(
                   color: colors.onSurfaceVariant,
                   height: 1.5,
                 ),
@@ -165,67 +215,6 @@ class AudioEditor extends StatelessWidget {
               ),
             ],
           ),
-        EditorSectionCard(
-          title: const Text('Original clip audio'),
-          subtitle: const Text(
-            'Mix source audio from video clips with your soundtrack',
-          ),
-          children: [
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Keep original video audio'),
-              value: project.clipAudioVolume > 0,
-              onChanged: (v) {
-                project.clipAudioVolume = v ? .8 : 0;
-                onChanged();
-              },
-            ),
-            if (project.clipAudioVolume > 0) ...[
-              EditorSlider(
-                label: 'Clip audio volume',
-                valueLabel: '${(project.clipAudioVolume * 100).round()}%',
-                value: project.clipAudioVolume,
-                min: 0,
-                max: 1,
-                onChanged: (v) {
-                  project.clipAudioVolume = v < .02 ? 0 : v;
-                  onChanged();
-                },
-              ),
-              if (project.clips.any((c) => c.isVideo && !c.isGif))
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    for (var i = 0; i < project.clips.length; i++)
-                      if (project.clips[i].isVideo && !project.clips[i].isGif)
-                        FilterChip(
-                          selected: !project.clips[i].muted,
-                          avatar: Icon(
-                            project.clips[i].muted
-                                ? Icons.volume_off
-                                : Icons.volume_up,
-                            size: 16,
-                          ),
-                          label: Text('Clip ${i + 1}'),
-                          onSelected: (_) {
-                            project.clips[i].muted = !project.clips[i].muted;
-                            onChanged();
-                          },
-                        ),
-                  ],
-                )
-              else
-                Text(
-                  'Photos and GIFs are silent; video clips will play at this volume.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.onSurfaceVariant,
-                    height: 1.5,
-                  ),
-                ),
-            ],
-          ],
-        ),
       ],
     );
   }

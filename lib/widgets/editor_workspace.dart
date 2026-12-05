@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import '../theme/m3_motion_curves.dart';
 
 /// A stable preview stage and a separate scrolling inspector,
 /// like a media editor.
 class EditorWorkspace extends StatefulWidget {
   final Widget Function(double maxHeight) previewBuilder;
   final Widget inspector;
+  final Widget? previewAction;
   final String hint;
   final bool hasPlaybackControls, keyboardVisible;
   final double previewFraction;
@@ -13,7 +13,8 @@ class EditorWorkspace extends StatefulWidget {
     super.key,
     required this.previewBuilder,
     required this.inspector,
-    this.hint = 'LIVE PREVIEW',
+    this.previewAction,
+    this.hint = 'Preview',
     this.hasPlaybackControls = true,
     this.keyboardVisible = false,
     this.previewFraction = .56,
@@ -47,45 +48,16 @@ class _EditorWorkspaceState extends State<EditorWorkspace> {
             child: Column(
               children: [
                 SizedBox(
-                  height: 28,
+                  height: 48,
                   child: Row(
                     children: [
-                      Icon(
-                        Icons.play_lesson_outlined,
-                        size: 13,
-                        color: colors.primary,
-                      ),
-                      const SizedBox(width: 6),
                       Expanded(
                         child: Text(
                           widget.hint,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            letterSpacing: 1.1,
-                            fontWeight: FontWeight.w600,
-                            color: colors.onSurfaceVariant,
-                          ),
+                          style: theme.textTheme.labelLarge,
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: colors.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          '9:16',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
+                      if (widget.previewAction != null) widget.previewAction!,
                       if (!wide)
                         IconButton(
                           tooltip: _expanded
@@ -109,8 +81,8 @@ class _EditorWorkspaceState extends State<EditorWorkspace> {
                 Expanded(
                   child: Center(
                     child: widget.previewBuilder(
-                      (stageHeight - (widget.hasPlaybackControls ? 88 : 40))
-                          .clamp(60.0, 900.0),
+                      (stageHeight - (widget.hasPlaybackControls ? 108 : 56))
+                          .clamp(0.0, 900.0),
                     ),
                   ),
                 ),
@@ -142,66 +114,6 @@ class _EditorWorkspaceState extends State<EditorWorkspace> {
           ],
         );
       },
-    );
-  }
-}
-
-class InspectorTabs extends StatelessWidget {
-  final List<String> labels;
-  final int selected;
-  final ValueChanged<int> onSelected;
-  const InspectorTabs({
-    super.key,
-    required this.labels,
-    required this.selected,
-    required this.onSelected,
-  });
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return SizedBox(
-      height: 48,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: Row(
-          children: [
-            for (var i = 0; i < labels.length; i++)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: AnimatedScale(
-                  scale: selected == i ? 1.02 : 1.0,
-                  duration: const Duration(milliseconds: 280),
-                  curve: M3Curves.fastSpatial,
-                  child: ChoiceChip(
-                    label: Text(
-                      labels[i],
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        fontWeight: selected == i
-                            ? FontWeight.w600
-                            : FontWeight.w500,
-                        color: selected == i
-                            ? colors.onSecondaryContainer
-                            : colors.onSurfaceVariant,
-                      ),
-                    ),
-                    selected: selected == i,
-                    showCheckmark: false,
-                    selectedColor: colors.secondaryContainer,
-                    backgroundColor: colors.surfaceContainerLow,
-                    side: BorderSide(
-                      color: selected == i
-                          ? colors.primary.withValues(alpha: 0.5)
-                          : colors.outlineVariant.withValues(alpha: 0.5),
-                    ),
-                    onSelected: (_) => onSelected(i),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
     );
   }
 }

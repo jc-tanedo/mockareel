@@ -278,10 +278,17 @@ void main() {
         ),
       );
       await tester.runAsync(() async {
-        await NativeRenderer().export(p, ['0.png', '1.png', '2.png']);
+        await NativeRenderer().export(p..sheetIntroSeconds = 1, [
+          '0.png',
+          '1.png',
+          '2.png',
+        ], introFrames: List.generate(60, (index) => '$index.png'));
       });
       expect(parameters!['backgroundColor'], 0xff202124);
       expect(parameters!['progressColor'], 0xff8ab4f8);
+      final offsets = parameters!['introOffsets'] as List;
+      expect(offsets.first, 130);
+      expect(offsets[30], closeTo(-1.4072, .0001));
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -385,12 +392,11 @@ void main() {
         MockareelApp(store: store, editorProject: await store.restore()),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Export').last);
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Still images'));
-      await tester.tap(find.text('Still images'));
-      await tester.pumpAndSettle();
       for (final label in ['Transparent template PNG', 'Full snapshot PNG']) {
+        await tester.tap(find.text('Export').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('More formats'));
+        await tester.pumpAndSettle();
         final count = paths.length;
         await tester.ensureVisible(find.text(label));
         await tester.tap(find.text(label));

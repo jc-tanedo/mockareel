@@ -148,7 +148,9 @@ void main() {
         ),
       );
       await show();
-      expect(find.text('Choose journey locations'), findsOneWidget);
+      expect(find.text('Add media'), findsOneWidget);
+      await tester.tap(find.text('Scene'));
+      await tester.pumpAndSettle();
       final dir = Directory.systemTemp.createTempSync('planned-orbit-');
       addTearDown(() => dir.deleteSync(recursive: true));
       Directory('${dir.path}/media').createSync();
@@ -224,7 +226,7 @@ void main() {
         project.clips.map((c) => c.streetview.place.latitude),
         everyElement(target.place.latitude),
       );
-      expect(find.text('Arrange your clips'), findsOneWidget);
+      expect(find.text('Clips'), findsOneWidget);
       expect(
         project.clips.map((c) => c.streetview.mapPath),
         everyElement(target.mapPath),
@@ -312,6 +314,9 @@ void main() {
         expect(condition(), isTrue);
       }
 
+      await until(() => find.text('Scene').evaluate().isNotEmpty);
+      await tester.tap(find.text('Scene'));
+      await tester.pump(const Duration(milliseconds: 300));
       final findWall = find.text('Find a wall with open data');
       await until(
         () =>
@@ -344,7 +349,7 @@ void main() {
       await tester.tap(find.text('Clips').last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      final shuffle = find.text('Shuffle wall');
+      final shuffle = find.byTooltip('Shuffle wall');
       await until(() => shuffle.evaluate().isNotEmpty);
       await tester.ensureVisible(shuffle);
       await tester.pump();
@@ -562,7 +567,7 @@ void main() {
       await tester.tap(find.text('Clips').last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      final shuffle = find.text('Shuffle wall');
+      final shuffle = find.byTooltip('Shuffle wall');
       await until(() => shuffle.evaluate().isNotEmpty);
       await tester.ensureVisible(shuffle);
       await tester.pump();

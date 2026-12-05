@@ -1,6 +1,5 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import '../model/feed_timeline.dart';
 import '../model/project.dart';
 import '../services/project_store.dart';
 import '../widgets/empty_placeholder.dart';
@@ -330,7 +329,7 @@ class _ProjectTile extends StatelessWidget {
                         child: ReelCanvas(
                           project: p,
                           position: p.isFeed
-                              ? FeedTimeline.postStart(p, 0)
+                              ? p.startOf(0)
                               : p.sheetIntroSeconds,
                           posterOnly: true,
                           animateIntro: false,

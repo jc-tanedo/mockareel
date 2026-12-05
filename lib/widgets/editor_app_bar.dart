@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 
 class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
-  final String formatLabel;
+  final bool saveFailed;
+  final VoidCallback onExport;
   final bool dirty;
   final bool exporting;
   final VoidCallback? onBack;
-  final VoidCallback? onRename;
   final VoidCallback? onSave;
   final List<PopupMenuEntry<String>> menuItems;
   final PopupMenuItemSelected<String>? onMenuSelected;
@@ -14,11 +14,11 @@ class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
   const EditorAppBar({
     super.key,
     required this.title,
-    required this.formatLabel,
+    required this.saveFailed,
+    required this.onExport,
     required this.dirty,
     required this.exporting,
     this.onBack,
-    this.onRename,
     this.onSave,
     this.menuItems = const [],
     this.onMenuSelected,
@@ -65,56 +65,38 @@ class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
         onPressed: exporting ? null : onBack,
         icon: const Icon(Icons.arrow_back),
       ),
-      title: InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: onRename,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    Icons.edit_outlined,
-                    size: 13,
-                    color: colors.onSurfaceVariant,
-                  ),
-                ],
-              ),
-              Text(
-                formatLabel,
-                style: TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w700,
-                  color: colors.primary,
-                  letterSpacing: 1,
-                ),
-              ),
-            ],
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: textTheme.titleMedium,
           ),
-        ),
+          Text(
+            saveFailed
+                ? 'Save failed'
+                : dirty
+                ? 'Changes pending'
+                : 'Saved on this device',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: textTheme.labelSmall?.copyWith(
+              color: saveFailed ? colors.error : colors.onSurfaceVariant,
+            ),
+          ),
+        ],
       ),
       actions: [
-        IconButton(
-          tooltip: 'Save project',
-          onPressed: onSave,
-          icon: Icon(
-            dirty ? Icons.save_outlined : Icons.check_circle_outline,
-            color: dirty ? colors.primary : colors.onSurfaceVariant,
+        if (saveFailed)
+          TextButton(
+            onPressed: exporting ? null : onSave,
+            child: const Text('Retry'),
           ),
+        TextButton(
+          onPressed: exporting ? null : onExport,
+          child: const Text('Export'),
         ),
         if (menuItems.isNotEmpty)
           PopupMenuButton<String>(

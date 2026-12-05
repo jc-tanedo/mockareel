@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import '../model/app_window_motion.dart';
@@ -7,13 +6,16 @@ import '../model/feed_timeline.dart';
 import '../model/m3_motion.dart';
 import '../model/project.dart';
 import 'feed_capture_plan.dart';
+import 'export_runner.dart';
 import 'native_renderer.dart';
+import 'project_asset_manifest.dart';
 import 'project_store.dart';
 
 class FeedExportPipeline {
   final ReelProject project;
   final ProjectStore store;
   final NativeRenderer renderer;
+  final ExportRunner runner;
   final Future<void> Function(String path) onPrecache;
   final Future<String> Function(
     Directory dir,
@@ -22,44 +24,36 @@ class FeedExportPipeline {
     bool overlay,
   })
   onCapture;
-  final void Function(String status) onStatus;
-  final void Function(double? progress) onProgress;
-  final void Function(ExportPhase phase) onPhase;
-  final void Function(double position) onPosition;
   final void Function(Map<String, String> posters) onPosters;
-  final bool Function() isCancelled;
 
   const FeedExportPipeline({
     required this.project,
     required this.store,
     required this.renderer,
+    required this.runner,
     required this.onPrecache,
     required this.onCapture,
-    required this.onStatus,
-    required this.onProgress,
-    required this.onPhase,
-    required this.onPosition,
     required this.onPosters,
-    required this.isCancelled,
   });
 
   Future<String> run() async {
-    Directory? temp;
-    StreamSubscription<double>? subscription;
-    try {
-      temp = await Directory(
-        '${store.root!.path}/exports/feed_${newId()}',
-      ).create();
-
+    return ExportWorkspace.run(store.root!, 'feed', (workspace) async {
+      final temp = workspace.directory;
       final posters = <String, String>{};
+      final manifest = ProjectAssetManifest(project.toJson());
+      for (final source in manifest.clipMedia(includeHome: true)) {
+        if (runner.cancelled) throw const FormatException('Export cancelled');
+        if (!await File(source.path).exists()) {
+          throw FormatException(
+            '“${source.mediaName}” is missing. Replace this media.',
+          );
+        }
+      }
       for (final c in [
         ...project.clips,
         if (project.feed.homeMedia != null) project.feed.homeMedia!,
       ]) {
-        if (isCancelled()) throw const FormatException('Export cancelled');
-        if (!await File(c.path).exists()) {
-          throw FormatException('“${c.name}” is missing. Replace this media.');
-        }
+        if (runner.cancelled) throw const FormatException('Export cancelled');
         for (final end in [false, true]) {
           final path = await renderer.poster(
             c,
@@ -96,7 +90,7 @@ class FeedExportPipeline {
       for (var i = 0; i < scenes.length; i++) {
         final s = scenes[i];
         final isPost = s.kind == 'post';
-        onStatus('Preparing scene ${i + 1} of ${scenes.length}…');
+        runner.updateStatus('Preparing scene ${i + 1} of ${scenes.length}…');
         final transition = isPost
             ? FeedTimeline.transition(project, s.postIndex)
             : 0.0;
@@ -110,7 +104,7 @@ class FeedExportPipeline {
           frame < (animated * M3Motion.exportFps).ceil();
           frame++
         ) {
-          if (isCancelled()) throw const FormatException('Export cancelled');
+          if (runner.cancelled) throw const FormatException('Export cancelled');
           final key = FeedCapturePlan.key(project, s, frame);
           final path = cached[key] ??= await onCapture(
             temp,
@@ -120,7 +114,7 @@ class FeedExportPipeline {
           );
           sceneFrames.add(path);
           completedFrames++;
-          onProgress(completedFrames / totalFrames * .35);
+          runner.updateProgress(completedFrames / totalFrames * .35);
         }
 
         final overlay = await onCapture(
@@ -182,26 +176,27 @@ class FeedExportPipeline {
             if (!isPost) 'keepAudio': false,
             if (postSearch > 0) 'searchEnterDuration': postSearch,
             if (liveHomeWindow)
-              'windowMotion': AppWindowMotion.native(
+              'windowMotion': AppWindowMotion.nativeFrames(
                 icon: project.feed.launchIcon,
                 opening: openingHome,
                 hold: project.feed.homeSeconds,
+                duration: s.duration,
               ),
           });
         }
       }
 
-      if (isCancelled()) throw const FormatException('Export cancelled');
+      if (runner.cancelled) throw const FormatException('Export cancelled');
 
-      onPhase(ExportPhase.encoding);
-      onStatus('Encoding video…');
-      onProgress(.35);
-      onPosition(0);
+      runner.updatePhase(ExportPhase.encoding);
+      runner.updateStatus('Encoding video…');
+      runner.updateProgress(.35);
+      runner.seek(0);
 
-      subscription = renderer.progress.listen((value) {
-        onStatus('Encoding video…');
-        onPosition(FeedTimeline.duration(project) * value.clamp(0, 1));
-        onProgress(.35 + .65 * value);
+      workspace.watchProgress(renderer.progress, (value) {
+        runner.updateStatus('Encoding video…');
+        runner.seek(project.duration * value.clamp(0, 1));
+        runner.updateProgress(.35 + .65 * value);
       });
 
       final path = await renderer.exportFeed(
@@ -214,13 +209,8 @@ class FeedExportPipeline {
         music: project.music,
       );
 
-      if (isCancelled()) throw const FormatException('Export cancelled');
+      if (runner.cancelled) throw const FormatException('Export cancelled');
       return path;
-    } finally {
-      await subscription?.cancel();
-      if (temp != null && await temp.exists()) {
-        await temp.delete(recursive: true);
-      }
-    }
+    });
   }
 }

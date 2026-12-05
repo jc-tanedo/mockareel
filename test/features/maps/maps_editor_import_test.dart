@@ -11,7 +11,7 @@ import 'package:mockareel/pages/maps_editor_actions.dart';
 import 'package:mockareel/pages/maps_editor_page.dart';
 import 'package:mockareel/pages/maps_web_search_page.dart';
 import 'package:mockareel/services/project_store.dart';
-import 'package:mockareel/widgets/maps_editor_scaffold.dart';
+import 'package:mockareel/widgets/maps_editor_inspector.dart';
 import 'package:mockareel/widgets/place_form_controllers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -107,11 +107,11 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 100));
       });
       await tester.pumpAndSettle();
-      final scaffold = tester.widget<MapsEditorScaffold>(
-        find.byType(MapsEditorScaffold),
+      final inspector = tester.widget<MapsEditorInspector>(
+        find.byType(MapsEditorInspector),
       );
       http.runWithClient(
-        scaffold.onFindPlace,
+        inspector.onFindPlace,
         () => MockClient((request) async {
           requests++;
           requested = request.url;

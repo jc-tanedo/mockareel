@@ -4,7 +4,7 @@ import kotlin.math.*
 
 internal data class MusicSegment(val startMs: Long, val endMs: Long, val timelineOffsetMs: Long)
 
-/** Counterpart of model/audio_mix.dart for clip gain and music end fade-out. */
+/** Applies an export music plan at Media3 audio sample positions. */
 internal object AudioMix {
     fun fadeOutGain(timelineMs: Double, totalAudioMs: Double, volume: Float, fadeOutMs: Double): Float {
         val vol = if (volume.isFinite()) volume.coerceIn(0f, 1f) else 0f
@@ -17,21 +17,12 @@ internal object AudioMix {
     fun isUnity(volume: Float, fadeOutMs: Double): Boolean =
         (!fadeOutMs.isFinite() || fadeOutMs <= 0.0) && volume.isFinite() && volume >= 0.999f
 
-    fun planMusicSegments(sourceMs: Long, trimStartMs: Long, reelMs: Long, loop: Boolean): List<MusicSegment> {
-        if (sourceMs <= 0L || reelMs <= 0L) return emptyList()
-        val start = trimStartMs.coerceIn(0L, max(0L, sourceMs - 100L))
-        val available = sourceMs - start
-        if (available <= 0L) return emptyList()
-        if (!loop || available >= reelMs) {
-            return listOf(MusicSegment(start, min(sourceMs, start + reelMs), 0L))
+    fun decodeMusicSegments(segments: List<Map<String, Number>>): List<MusicSegment> =
+        segments.map {
+            MusicSegment(
+                it.getValue("startMs").toLong(),
+                it.getValue("endMs").toLong(),
+                it.getValue("timelineOffsetMs").toLong(),
+            )
         }
-        val segments = mutableListOf<MusicSegment>()
-        var offset = 0L
-        while (offset < reelMs) {
-            val length = min(available, reelMs - offset)
-            segments.add(MusicSegment(start, start + length, offset))
-            offset += length
-        }
-        return segments
-    }
 }

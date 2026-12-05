@@ -72,6 +72,7 @@ class FeedSequenceEditor extends StatelessWidget {
   Widget build(BuildContext context) {
     final muted = _mutedStyle(context);
     return ListView(
+      key: const ValueKey('feed-scene-controls'),
       padding: const EdgeInsets.all(16),
       children: [
         EditorSectionCard(
@@ -149,279 +150,287 @@ class FeedSequenceEditor extends StatelessWidget {
             ),
           ],
         ),
-        EditorSectionCard(
-          title: const Text('Home screen & status bar'),
-          children: [
-            const SizedBox(height: 12),
-            DropdownButtonFormField<HomeOs>(
-              isExpanded: true,
-              initialValue: feed.homeOs,
-              decoration: const InputDecoration(labelText: 'Home screen OS'),
-              items: [
-                for (final os in HomeOs.values)
-                  DropdownMenuItem(
-                    value: os,
-                    child: Text(
-                      os.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-              ],
-              onChanged: (os) {
-                if (os != null) {
-                  feed.homeOs = os;
-                  onChanged();
-                }
-              },
-            ),
-            const SizedBox(height: 12),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Show mock app icons'),
-              subtitle: const Text(
-                'Includes the dock and launcher navigation. Turn off for screenshots that already have icons.',
-              ),
-              value: feed.showIcons,
-              onChanged: (v) {
-                feed.showIcons = v;
-                onChanged();
-              },
-            ),
-            if (feed.homeOs == HomeOs.android || feed.homeOs == HomeOs.pixel)
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(
-                  feed.homeOs == HomeOs.pixel
-                      ? 'Show date'
-                      : 'Show home clock & date',
-                ),
-                value: feed.showClock,
-                onChanged: (v) {
-                  feed.showClock = v;
-                  onChanged();
-                },
-              ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Show home status bar'),
-              value: feed.showStatus,
-              onChanged: (v) {
-                feed.showStatus = v;
-                onChanged();
-              },
-            ),
-            if (feed.homeOs != HomeOs.iphone)
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(
-                  feed.homeOs == HomeOs.pixel
-                      ? 'Show weather'
-                      : 'Show home widgets',
-                ),
-                value: feed.showWidget,
-                onChanged: (v) {
-                  feed.showWidget = v;
-                  onChanged();
-                },
-              ),
-            _field('Status bar time', feed.time, (v) => feed.time = v, max: 8),
-            _field('Date', feed.date, (v) => feed.date = v, max: 50),
-            if (feed.homeOs == HomeOs.iphone) ...[
-              DropdownButtonFormField<String>(
+        if (feed.opening == 'home' || feed.closeToHome)
+          ExpansionTile(
+            title: const Text('Home screen & status bar'),
+            childrenPadding: const EdgeInsets.all(16),
+            expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: 12),
+              DropdownButtonFormField<HomeOs>(
                 isExpanded: true,
-                initialValue: feed.iphonePeriod,
-                decoration: const InputDecoration(
-                  labelText: 'Status bar time period',
-                ),
-                items: const [
-                  DropdownMenuItem(value: 'AM', child: Text('AM')),
-                  DropdownMenuItem(value: 'PM', child: Text('PM')),
-                  DropdownMenuItem(
-                    value: '',
-                    child: Text('24-hour / no suffix'),
-                  ),
+                initialValue: feed.homeOs,
+                decoration: const InputDecoration(labelText: 'Home screen OS'),
+                items: [
+                  for (final os in HomeOs.values)
+                    DropdownMenuItem(
+                      value: os,
+                      child: Text(
+                        os.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                 ],
-                onChanged: (v) {
-                  if (v != null) {
-                    feed.iphonePeriod = v;
+                onChanged: (os) {
+                  if (os != null) {
+                    feed.homeOs = os;
                     onChanged();
                   }
                 },
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(
-                  'Classic iOS uses a full app grid and the status-bar clock, with no large clock or dashboard widgets.',
-                  style: muted,
+              const SizedBox(height: 12),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Show mock app icons'),
+                subtitle: const Text(
+                  'Includes the dock and launcher navigation. Turn off for screenshots that already have icons.',
                 ),
-              ),
-            ],
-            if (feed.homeOs == HomeOs.pixel || feed.homeOs == HomeOs.oneUi)
-              _field(
-                'Weather temperature',
-                feed.weatherTemperature,
-                (v) => feed.weatherTemperature = v,
-                max: 8,
-              ),
-            if (feed.homeOs == HomeOs.oneUi) ...[
-              _field(
-                'Weather location',
-                feed.weatherLocation,
-                (v) => feed.weatherLocation = v,
-                max: 40,
-              ),
-              _field(
-                'Briefing pill',
-                feed.briefTitle,
-                (v) => feed.briefTitle = v,
-                max: 30,
-              ),
-              _field(
-                'Health pill',
-                feed.healthTitle,
-                (v) => feed.healthTitle = v,
-                max: 30,
-              ),
-            ],
-
-            if (feed.homeOs == HomeOs.android)
-              _field(
-                'Widget title',
-                feed.widgetTitle,
-                (v) => feed.widgetTitle = v,
-                max: 70,
-              ),
-            if (feed.homeOs == HomeOs.android)
-              _field(
-                'Widget note',
-                feed.widgetText,
-                (v) => feed.widgetText = v,
-                max: 80,
-              ),
-            _slider(
-              'Home screen hold',
-              feed.homeSeconds,
-              .5,
-              6,
-              (v) => feed.homeSeconds = v,
-            ),
-            OutlinedButton.icon(
-              onPressed: busy ? null : onPickHome,
-              icon: const Icon(Icons.wallpaper),
-              label: Text(
-                feed.homeMedia == null
-                    ? 'Choose home photo / video'
-                    : 'Replace home photo / video',
-              ),
-            ),
-            if (feed.homeMedia != null)
-              TextButton.icon(
-                onPressed: () {
-                  feed.showIcons = false;
-                  feed.showClock = false;
-                  feed.showWidget = false;
-                  feed.showStatus = false;
+                value: feed.showIcons,
+                onChanged: (v) {
+                  feed.showIcons = v;
                   onChanged();
                 },
-                icon: const Icon(Icons.layers_clear_outlined),
-                label: const Text('Use media without overlays'),
               ),
-            if (feed.homeMedia != null)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(
-                  feed.homeMedia!.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Text(
-                  feed.homeMedia!.isTimed
-                      ? 'Animated wallpaper · loops to fit'
-                      : 'Photo wallpaper',
-                ),
-                trailing: IconButton(
-                  tooltip: 'Remove home media',
-                  onPressed: () {
-                    feed.homeMedia = null;
+              if (feed.homeOs == HomeOs.android || feed.homeOs == HomeOs.pixel)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    feed.homeOs == HomeOs.pixel
+                        ? 'Show date'
+                        : 'Show home clock & date',
+                  ),
+                  value: feed.showClock,
+                  onChanged: (v) {
+                    feed.showClock = v;
                     onChanged();
                   },
-                  icon: const Icon(Icons.close),
+                ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Show home status bar'),
+                value: feed.showStatus,
+                onChanged: (v) {
+                  feed.showStatus = v;
+                  onChanged();
+                },
+              ),
+              if (feed.homeOs != HomeOs.iphone)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    feed.homeOs == HomeOs.pixel
+                        ? 'Show weather'
+                        : 'Show home widgets',
+                  ),
+                  value: feed.showWidget,
+                  onChanged: (v) {
+                    feed.showWidget = v;
+                    onChanged();
+                  },
+                ),
+              _field(
+                'Status bar time',
+                feed.time,
+                (v) => feed.time = v,
+                max: 8,
+              ),
+              _field('Date', feed.date, (v) => feed.date = v, max: 50),
+              if (feed.homeOs == HomeOs.iphone) ...[
+                DropdownButtonFormField<String>(
+                  isExpanded: true,
+                  initialValue: feed.iphonePeriod,
+                  decoration: const InputDecoration(
+                    labelText: 'Status bar time period',
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 'AM', child: Text('AM')),
+                    DropdownMenuItem(value: 'PM', child: Text('PM')),
+                    DropdownMenuItem(
+                      value: '',
+                      child: Text('24-hour / no suffix'),
+                    ),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) {
+                      feed.iphonePeriod = v;
+                      onChanged();
+                    }
+                  },
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    'Classic iOS uses a full app grid and the status-bar clock, with no large clock or dashboard widgets.',
+                    style: muted,
+                  ),
+                ),
+              ],
+              if (feed.homeOs == HomeOs.pixel || feed.homeOs == HomeOs.oneUi)
+                _field(
+                  'Weather temperature',
+                  feed.weatherTemperature,
+                  (v) => feed.weatherTemperature = v,
+                  max: 8,
+                ),
+              if (feed.homeOs == HomeOs.oneUi) ...[
+                _field(
+                  'Weather location',
+                  feed.weatherLocation,
+                  (v) => feed.weatherLocation = v,
+                  max: 40,
+                ),
+                _field(
+                  'Briefing pill',
+                  feed.briefTitle,
+                  (v) => feed.briefTitle = v,
+                  max: 30,
+                ),
+                _field(
+                  'Health pill',
+                  feed.healthTitle,
+                  (v) => feed.healthTitle = v,
+                  max: 30,
+                ),
+              ],
+
+              if (feed.homeOs == HomeOs.android)
+                _field(
+                  'Widget title',
+                  feed.widgetTitle,
+                  (v) => feed.widgetTitle = v,
+                  max: 70,
+                ),
+              if (feed.homeOs == HomeOs.android)
+                _field(
+                  'Widget note',
+                  feed.widgetText,
+                  (v) => feed.widgetText = v,
+                  max: 80,
+                ),
+              _slider(
+                'Home screen hold',
+                feed.homeSeconds,
+                .5,
+                6,
+                (v) => feed.homeSeconds = v,
+              ),
+              OutlinedButton.icon(
+                onPressed: busy ? null : onPickHome,
+                icon: const Icon(Icons.wallpaper),
+                label: Text(
+                  feed.homeMedia == null
+                      ? 'Choose home photo / video'
+                      : 'Replace home photo / video',
                 ),
               ),
-            if (feed.homeOs != HomeOs.android)
-              HomeAppsEditor(
-                key: ValueKey(feed.homeOs),
-                settings: feed,
-                onChanged: onChanged,
-              )
-            else
-              EditorControlGroup(
-                title: const Text('App labels'),
-                subtitle: const Text(
-                  'Eight generic tiles; the fourth opens the feed.',
+              if (feed.homeMedia != null)
+                TextButton.icon(
+                  onPressed: () {
+                    feed.showIcons = false;
+                    feed.showClock = false;
+                    feed.showWidget = false;
+                    feed.showStatus = false;
+                    onChanged();
+                  },
+                  icon: const Icon(Icons.layers_clear_outlined),
+                  label: const Text('Use media without overlays'),
                 ),
-                children: [
-                  for (var i = 0; i < 8; i++)
-                    _field(
-                      'App ${i + 1}',
-                      i < feed.appLabels.length ? feed.appLabels[i] : 'App',
-                      (v) {
-                        while (feed.appLabels.length < 8) {
-                          feed.appLabels.add('App');
-                        }
-                        feed.appLabels[i] = v;
-                      },
-                      max: 16,
-                    ),
-                  for (var i = 0; i < 8; i++)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: DropdownButtonFormField<int>(
-                        isExpanded: true,
-                        key: ValueKey('app-icon-$i'),
-                        initialValue: i < feed.appIcons.length
-                            ? feed.appIcons[i]
-                            : i,
-                        decoration: InputDecoration(
-                          labelText: 'App ${i + 1} icon',
-                        ),
-                        items: [
-                          for (var n = 0; n < 12; n++)
-                            DropdownMenuItem(
-                              value: n,
-                              child: Text(
-                                const [
-                                  'Photos',
-                                  'Camera',
-                                  'Notes',
-                                  'Music note',
-                                  'Weather',
-                                  'Sound',
-                                  'Messages',
-                                  'Settings',
-                                  'Map',
-                                  'Mail',
-                                  'Clock',
-                                  'Video',
-                                ][n],
-                              ),
-                            ),
-                        ],
-                        onChanged: (n) {
-                          if (n == null) return;
-                          while (feed.appIcons.length < 8) {
-                            feed.appIcons.add(feed.appIcons.length);
+              if (feed.homeMedia != null)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    feed.homeMedia!.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    feed.homeMedia!.isTimed
+                        ? 'Animated wallpaper · loops to fit'
+                        : 'Photo wallpaper',
+                  ),
+                  trailing: IconButton(
+                    tooltip: 'Remove home media',
+                    onPressed: () {
+                      feed.homeMedia = null;
+                      onChanged();
+                    },
+                    icon: const Icon(Icons.close),
+                  ),
+                ),
+              if (feed.homeOs != HomeOs.android)
+                HomeAppsEditor(
+                  key: ValueKey(feed.homeOs),
+                  settings: feed,
+                  onChanged: onChanged,
+                )
+              else
+                EditorControlGroup(
+                  title: const Text('App labels'),
+                  subtitle: const Text(
+                    'Eight generic tiles; the fourth opens the feed.',
+                  ),
+                  children: [
+                    for (var i = 0; i < 8; i++)
+                      _field(
+                        'App ${i + 1}',
+                        i < feed.appLabels.length ? feed.appLabels[i] : 'App',
+                        (v) {
+                          while (feed.appLabels.length < 8) {
+                            feed.appLabels.add('App');
                           }
-                          feed.appIcons[i] = n;
-                          onChanged();
+                          feed.appLabels[i] = v;
                         },
+                        max: 16,
                       ),
-                    ),
-                ],
-              ),
-          ],
-        ),
+                    for (var i = 0; i < 8; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: DropdownButtonFormField<int>(
+                          isExpanded: true,
+                          key: ValueKey('app-icon-$i'),
+                          initialValue: i < feed.appIcons.length
+                              ? feed.appIcons[i]
+                              : i,
+                          decoration: InputDecoration(
+                            labelText: 'App ${i + 1} icon',
+                          ),
+                          items: [
+                            for (var n = 0; n < 12; n++)
+                              DropdownMenuItem(
+                                value: n,
+                                child: Text(
+                                  const [
+                                    'Photos',
+                                    'Camera',
+                                    'Notes',
+                                    'Music note',
+                                    'Weather',
+                                    'Sound',
+                                    'Messages',
+                                    'Settings',
+                                    'Map',
+                                    'Mail',
+                                    'Clock',
+                                    'Video',
+                                  ][n],
+                                ),
+                              ),
+                          ],
+                          onChanged: (n) {
+                            if (n == null) return;
+                            while (feed.appIcons.length < 8) {
+                              feed.appIcons.add(feed.appIcons.length);
+                            }
+                            feed.appIcons[i] = n;
+                            onChanged();
+                          },
+                        ),
+                      ),
+                  ],
+                ),
+            ],
+          ),
       ],
     );
   }

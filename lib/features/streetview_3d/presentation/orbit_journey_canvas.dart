@@ -12,7 +12,7 @@ import 'package:mockareel/services/streetview_capture_plan.dart';
 import 'package:mockareel/widgets/media_frame.dart';
 import 'package:mockareel/widgets/streetview_arrows.dart';
 import 'package:mockareel/widgets/streetview_map_scene.dart';
-import '../data/orbit_scene_loader.dart';
+import '../model/orbit_journey.dart';
 import '../model/orbit_dolly.dart';
 import '../model/orbit_media_pose.dart';
 import '../model/orbit_scene.dart';
@@ -136,19 +136,12 @@ class OrbitJourneyCanvas extends StatelessWidget {
           builder: (geometry, failed) {
             final travelling = dolly != null && (active || incoming);
             final dualWall = travelling && dolly.distinctWalls;
-            final close =
-                active &&
-                media &&
-                OrbitDolly.continuesSamePin(project.clips, i, geometry);
-            final orbitDir = OrbitDolly.orbitDirectionFor(
-              project.clips,
-              i,
-              (p) => p == null
-                  ? null
-                  : p == path
+            final journey = OrbitJourney(project.clips, (p) {
+              if (p == null) return null;
+              return p == path
                   ? geometry
-                  : OrbitSceneLoader.cached(p),
-            );
+                  : OrbitSceneScope.sceneFor(context, p);
+            });
             final pose = travelling
                 ? (incoming ? dolly.arrival : dolly.departure)
                 : active && mapHandoff
@@ -157,15 +150,13 @@ class OrbitJourneyCanvas extends StatelessWidget {
                     world,
                     returning: back,
                     wallId: item.streetview.wallId,
-                    orbitDirection: orbitDir,
+                    orbitDirection: journey.directionAt(i),
                   )
-                : OrbitMediaPose.at(
+                : journey.poseAt(
+                    i,
                     active ? scene.kind : 'media',
                     active ? fraction : 0,
-                    scene: geometry,
-                    wallId: item.streetview.wallId,
-                    closeApproach: close,
-                    orbitDirection: orbitDir,
+                    approaching: active && media,
                   );
             final double panelOpacity;
             if (dualWall) {
@@ -276,7 +267,7 @@ class OrbitJourneyCanvas extends StatelessWidget {
                           1,
                           scene: geometry,
                           wallId: item.streetview.wallId,
-                          orbitDirection: orbitDir,
+                          orbitDirection: journey.directionAt(i),
                         ),
                       ),
                       child: Stack(
@@ -468,17 +459,16 @@ class OrbitJourneyCanvas extends StatelessWidget {
                           ),
                         );
                         if (world == 0) return mapView;
-                        final mapOrbitDir = OrbitDolly.orbitDirectionFor(
+                        final mapOrbitDir = OrbitJourney(
                           project.clips,
-                          index,
                           (p) => p == null
                               ? null
                               : p == settings.mapPath
                               ? source
                               : p == planClip.streetview.mapPath
                               ? geometry
-                              : OrbitSceneLoader.cached(p),
-                        );
+                              : OrbitSceneScope.sceneFor(context, p),
+                        ).directionAt(index);
                         // Carry the flat map sheet in the same projection as the
                         // descending camera while the raised scenery takes over.
                         final camera = OrbitMediaPose.mapFlight(
@@ -634,17 +624,16 @@ class OrbitJourneyCanvas extends StatelessWidget {
                   source,
                   destination,
                   t,
-                  departureDirection: OrbitDolly.orbitDirectionFor(
+                  departureDirection: OrbitJourney(
                     project.clips,
-                    index,
                     (p) => p == null
                         ? null
                         : p == settings.mapPath
                         ? source
                         : p == next.mapPath
                         ? destination
-                        : OrbitSceneLoader.cached(p),
-                  ),
+                        : OrbitSceneScope.sceneFor(context, p),
+                  ).directionAt(index),
                 ),
           source,
         ),
