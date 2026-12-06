@@ -13,7 +13,7 @@ Future<void> showEditorExportSheet(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
-  showDragHandle: true,
+  showDragHandle: false,
   builder: (context) => EditorExportPanel(
     project: project,
     busy: busy,

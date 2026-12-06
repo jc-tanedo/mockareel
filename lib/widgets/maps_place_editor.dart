@@ -90,7 +90,7 @@ class MapsPlaceEditor extends StatelessWidget {
   }
 
   Widget _streetviewTab() => ListView(
-    padding: const EdgeInsets.all(16),
+    padding: const EdgeInsets.all(8),
     children: [
       OutputThemePicker(project: project, onChanged: onChanged),
       StreetviewJourneyControls(project: project, onChanged: onChanged),
@@ -101,7 +101,7 @@ class MapsPlaceEditor extends StatelessWidget {
     key: ValueKey(
       prioritizeHeader ? 'place-inspector-header' : 'place-inspector-0',
     ),
-    padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+    padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
     children: [
       if (prioritizeHeader) ..._fields(2),
       ..._fields(0),

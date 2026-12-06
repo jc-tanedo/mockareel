@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'studio_chrome.dart';
+
 enum EditorSection { clips, scene, audio }
 
 class EditorNavigation extends StatelessWidget {
@@ -33,8 +35,9 @@ class EditorNavigation extends StatelessWidget {
     final colors = theme.colorScheme;
     return Material(
       color: colors.surfaceContainerLow,
-      child: DecoratedBox(
+      child: Ink(
         decoration: BoxDecoration(
+          gradient: StudioGradients.bar(colors),
           border: Border(bottom: BorderSide(color: colors.outlineVariant)),
         ),
         child: Row(
@@ -55,8 +58,8 @@ class EditorNavigation extends StatelessWidget {
                         horizontal: 12,
                       ),
                       decoration: BoxDecoration(
-                        color: selected == section
-                            ? colors.surfaceContainerHigh
+                        gradient: selected == section
+                            ? StudioGradients.activeTab(colors)
                             : null,
                         border: Border(
                           bottom: BorderSide(

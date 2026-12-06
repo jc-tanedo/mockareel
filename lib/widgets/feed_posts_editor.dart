@@ -166,7 +166,7 @@ class FeedPostsEditor extends StatelessWidget {
               key: ValueKey(project.clips[selectedIndex].id),
               child: ListView(
                 key: const ValueKey('feed-clip-controls'),
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
                 children: [
                   ClipProperties(
                     clip: project.clips[selectedIndex],

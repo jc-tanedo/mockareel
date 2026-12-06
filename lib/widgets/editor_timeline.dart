@@ -9,6 +9,7 @@ import '../model/project.dart';
 import '../model/streetview_timeline.dart';
 import 'clip_strip.dart';
 import 'reel_preview.dart';
+import 'studio_chrome.dart';
 
 /// A dock for the reel's single media sequence, on the same clock as preview.
 class EditorTimeline extends StatefulWidget {
@@ -78,14 +79,14 @@ class _EditorTimelineState extends State<EditorTimeline> {
     final label = theme.textTheme.labelMedium;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.surfaceContainerLowest,
+        gradient: StudioGradients.well(colors),
         border: Border(top: BorderSide(color: colors.outlineVariant)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          ColoredBox(
-            color: colors.surfaceContainerLow,
+          DecoratedBox(
+            decoration: BoxDecoration(gradient: StudioGradients.bar(colors)),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               child: Row(

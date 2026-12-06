@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'studio_chrome.dart';
+
 class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
   final bool saveFailed;
@@ -60,6 +62,7 @@ class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
 
     return AppBar(
       toolbarHeight: preferredSize.height,
+      flexibleSpace: StudioChrome.appBarBackground(colors),
       leadingWidth: kMinInteractiveDimension,
       titleSpacing: 0,
       leading: IconButton(

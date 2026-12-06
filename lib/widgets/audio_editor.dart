@@ -23,7 +23,7 @@ class AudioEditor extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(8),
       children: [
         if (preview != null) preview!,
         EditorSectionCard(
@@ -46,11 +46,8 @@ class AudioEditor extends StatelessWidget {
             if (m != null) ...[
               Container(
                 decoration: BoxDecoration(
-                  color: colors.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: colors.outlineVariant.withValues(alpha: 0.4),
-                  ),
+                  color: colors.surfaceContainerLow,
+                  border: Border.all(color: colors.outlineVariant),
                 ),
                 child: ListTile(
                   contentPadding: const EdgeInsets.symmetric(
@@ -58,16 +55,16 @@ class AudioEditor extends StatelessWidget {
                     vertical: 2,
                   ),
                   leading: Container(
-                    width: 38,
-                    height: 38,
+                    width: 36,
+                    height: 36,
                     decoration: BoxDecoration(
-                      color: colors.secondaryContainer,
-                      borderRadius: BorderRadius.circular(10),
+                      color: colors.surfaceContainerLowest,
+                      border: Border.all(color: colors.outlineVariant),
                     ),
                     child: Icon(
                       Icons.music_note,
-                      size: 20,
-                      color: colors.onSecondaryContainer,
+                      size: 18,
+                      color: colors.primary,
                     ),
                   ),
                   title: Text(

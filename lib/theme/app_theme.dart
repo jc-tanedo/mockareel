@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'm3_motion_curves.dart';
 
-const ink = Color(0xff111015),
-    panel = Color(0xff1d1b24),
+const ink = Color(0xff121212),
+    panel = Color(0xff1d1d1d),
     mint = Color(0xffb29eff),
     vividMint = Color(0xff00e5a3),
     vividRose = Color(0xffff6584);
@@ -98,14 +98,19 @@ ThemeData buildAppTheme([AppThemePreset? preset]) {
     secondary: current.secondary,
     tertiary: current.tertiary,
     surface: ink,
-    surfaceDim: const Color(0xff0d0c11),
-    surfaceBright: const Color(0xff363442),
-    surfaceContainerLowest: const Color(0xff08070b),
-    surfaceContainerLow: const Color(0xff17151e),
+    surfaceDim: const Color(0xff0d0d0d),
+    surfaceBright: const Color(0xff3a3a3a),
+    surfaceContainerLowest: const Color(0xff090909),
+    surfaceContainerLow: const Color(0xff181818),
     surfaceContainer: panel,
-    surfaceContainerHigh: const Color(0xff24222d),
-    surfaceContainerHighest: const Color(0xff2e2c3a),
+    surfaceContainerHigh: const Color(0xff252525),
+    surfaceContainerHighest: const Color(0xff2e2e2e),
+    outlineVariant: const Color(0xff2b2b2b),
+    outline: const Color(0xff424242),
+    onSurface: const Color(0xffe6e6e6),
+    onSurfaceVariant: const Color(0xff969696),
   );
+  const sharpBorder = RoundedRectangleBorder(borderRadius: BorderRadius.zero);
   OutlineInputBorder inputBorder(Color color, {double width = 1}) =>
       OutlineInputBorder(
         borderRadius: BorderRadius.zero,
@@ -128,16 +133,19 @@ ThemeData buildAppTheme([AppThemePreset? preset]) {
     colorScheme: colorScheme,
     scaffoldBackgroundColor: colorScheme.surface,
     appBarTheme: AppBarTheme(
+      toolbarHeight: kMinInteractiveDimension,
       backgroundColor: colorScheme.surfaceContainerLow,
       foregroundColor: colorScheme.onSurface,
       surfaceTintColor: Colors.transparent,
-      scrolledUnderElevation: 2,
+      elevation: 0,
+      scrolledUnderElevation: 0,
       centerTitle: false,
+      shape: Border(bottom: BorderSide(color: colorScheme.outlineVariant)),
       titleTextStyle: TextStyle(
         color: colorScheme.onSurface,
-        fontSize: 18,
+        fontSize: 15,
         fontWeight: FontWeight.w600,
-        letterSpacing: -0.2,
+        letterSpacing: 0,
       ),
     ),
     cardTheme: CardThemeData(
@@ -146,10 +154,8 @@ ThemeData buildAppTheme([AppThemePreset? preset]) {
       surfaceTintColor: Colors.transparent,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
-        ),
+        borderRadius: BorderRadius.zero,
+        side: BorderSide(color: colorScheme.outlineVariant),
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
@@ -160,7 +166,7 @@ ThemeData buildAppTheme([AppThemePreset? preset]) {
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
     ),
     dividerTheme: DividerThemeData(
-      color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+      color: colorScheme.outlineVariant,
       thickness: 1,
       space: 1,
     ),
@@ -193,7 +199,7 @@ ThemeData buildAppTheme([AppThemePreset? preset]) {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        shape: const StadiumBorder(),
+        shape: sharpBorder,
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         textStyle: const TextStyle(
           fontSize: 14,
@@ -204,8 +210,8 @@ ThemeData buildAppTheme([AppThemePreset? preset]) {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        shape: const StadiumBorder(),
-        side: BorderSide(color: colorScheme.outlineVariant),
+        shape: sharpBorder,
+        side: BorderSide(color: colorScheme.outline),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
         textStyle: const TextStyle(
           fontSize: 14,
@@ -216,7 +222,7 @@ ThemeData buildAppTheme([AppThemePreset? preset]) {
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        shape: const StadiumBorder(),
+        shape: sharpBorder,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         textStyle: const TextStyle(
           fontSize: 13,
@@ -229,7 +235,7 @@ ThemeData buildAppTheme([AppThemePreset? preset]) {
       backgroundColor: colorScheme.primaryContainer,
       foregroundColor: colorScheme.onPrimaryContainer,
       elevation: 3,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: sharpBorder,
     ),
     chipTheme: ChipThemeData(
       backgroundColor: colorScheme.surfaceContainerLow,
@@ -245,15 +251,14 @@ ThemeData buildAppTheme([AppThemePreset? preset]) {
         fontWeight: FontWeight.w600,
         color: colorScheme.onSecondaryContainer,
       ),
-      side: BorderSide(
-        color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-      ),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      side: BorderSide(color: colorScheme.outlineVariant),
+      shape: sharpBorder,
       showCheckmark: false,
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(
         visualDensity: VisualDensity.compact,
+        shape: const WidgetStatePropertyAll(sharpBorder),
         side: WidgetStatePropertyAll(
           BorderSide(color: colorScheme.outlineVariant),
         ),
@@ -280,12 +285,15 @@ ThemeData buildAppTheme([AppThemePreset? preset]) {
       }),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: colorScheme.surfaceContainerHigh,
+      backgroundColor: colorScheme.surfaceContainerLow,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.zero,
+        side: BorderSide(color: colorScheme.outline),
+      ),
       titleTextStyle: TextStyle(
         color: colorScheme.onSurface,
-        fontSize: 20,
+        fontSize: 16,
         fontWeight: FontWeight.w600,
       ),
     ),
@@ -293,30 +301,37 @@ ThemeData buildAppTheme([AppThemePreset? preset]) {
       backgroundColor: colorScheme.surfaceContainerLow,
       surfaceTintColor: Colors.transparent,
       showDragHandle: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.zero,
+        side: BorderSide(color: colorScheme.outlineVariant),
       ),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: colorScheme.inverseSurface,
-      contentTextStyle: TextStyle(color: colorScheme.onInverseSurface),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      backgroundColor: colorScheme.surfaceContainerHigh,
+      contentTextStyle: TextStyle(color: colorScheme.onSurface),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.zero,
+        side: BorderSide(color: colorScheme.outline),
+      ),
     ),
     popupMenuTheme: PopupMenuThemeData(
-      color: colorScheme.surfaceContainerHigh,
+      color: colorScheme.surfaceContainer,
       surfaceTintColor: Colors.transparent,
       elevation: 4,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.zero,
+        side: BorderSide(color: colorScheme.outline),
+      ),
     ),
     listTileTheme: ListTileThemeData(
       iconColor: colorScheme.onSurfaceVariant,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: sharpBorder,
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(
       color: colorScheme.primary,
       linearTrackColor: colorScheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: BorderRadius.zero,
     ),
   );
 }

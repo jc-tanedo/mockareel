@@ -12,6 +12,7 @@ import 'm3_wavy_progress.dart';
 import 'music_playback.dart';
 import 'place_overlay.dart';
 import 'streetview_canvas.dart';
+import 'studio_chrome.dart';
 export 'place_overlay.dart';
 
 /// Shares the monitor's playhead with the timeline dock.
@@ -201,13 +202,9 @@ class _TimelinePreviewState extends State<TimelinePreview>
           aspectRatio: 9 / 16,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(
-                color: colors.outlineVariant.withValues(alpha: 0.45),
-              ),
+              border: Border.all(color: colors.outlineVariant),
             ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(6),
+            child: ClipRect(
               child: ReelCanvas(
                 project: p,
                 position: _position,
@@ -257,20 +254,12 @@ class _TimelinePreviewState extends State<TimelinePreview>
             totalDuration: _duration,
             playing: _playing,
           ),
-        if (editor)
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: canvas,
-            ),
-          )
-        else
-          canvas,
+        if (editor) Expanded(child: canvas) else canvas,
         Container(
           height: editor ? kMinInteractiveDimension : null,
           margin: editor ? null : const EdgeInsets.only(top: 4),
           decoration: BoxDecoration(
-            color: colors.surfaceContainerLow,
+            gradient: StudioGradients.bar(colors),
             border: Border(top: BorderSide(color: colors.outlineVariant)),
           ),
           child: Row(

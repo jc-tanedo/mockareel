@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'editor_timeline.dart';
+import 'studio_chrome.dart';
 
 typedef EditorPreviewBuilder =
     Widget Function(
@@ -90,8 +91,8 @@ class _EditorWorkspaceState extends State<EditorWorkspace> {
                 ),
               ),
           ];
-          Widget stage() => ColoredBox(
-            color: colors.surfaceContainerLowest,
+          Widget stage() => DecoratedBox(
+            decoration: BoxDecoration(gradient: StudioGradients.well(colors)),
             child: LayoutBuilder(
               builder: (context, stageBounds) {
                 final height =
@@ -105,8 +106,13 @@ class _EditorWorkspaceState extends State<EditorWorkspace> {
                 if (widget.hasPlaybackControls) return preview;
                 return Column(
                   children: [
-                    ColoredBox(
-                      color: colors.surfaceContainerLow,
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: StudioGradients.bar(colors),
+                        border: Border(
+                          bottom: BorderSide(color: colors.outlineVariant),
+                        ),
+                      ),
                       child: SizedBox(
                         height: kMinInteractiveDimension,
                         child: Row(

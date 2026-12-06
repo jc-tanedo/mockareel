@@ -53,8 +53,13 @@ class TemplateContentEditor extends StatelessWidget {
                 if (project.mapHeaderPath != null)
                   Container(
                     decoration: BoxDecoration(
-                      color: colors.secondaryContainer.withValues(alpha: 0.45),
-                      borderRadius: BorderRadius.circular(12),
+                      color: colors.surfaceContainerLow,
+                      border: Border(
+                        left: BorderSide(color: colors.primary, width: 2),
+                        top: BorderSide(color: colors.outlineVariant),
+                        right: BorderSide(color: colors.outlineVariant),
+                        bottom: BorderSide(color: colors.outlineVariant),
+                      ),
                     ),
                     child: ListTile(
                       contentPadding: const EdgeInsets.symmetric(

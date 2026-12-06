@@ -1,9 +1,9 @@
 import 'dart:async';
-import 'dart:math';
+
 import 'package:flutter/material.dart';
+
 import '../model/export_phase.dart';
-import '../theme/m3_motion_curves.dart';
-import 'm3_wavy_progress.dart';
+import 'studio_chrome.dart';
 export '../model/export_phase.dart';
 
 /// A shared export workspace. The scene preview uses still media, so it never
@@ -15,6 +15,7 @@ class ExportMonitor extends StatefulWidget {
   final double position, duration;
   final Widget preview;
   final VoidCallback? onCancel;
+
   const ExportMonitor({
     super.key,
     required this.title,
@@ -35,6 +36,7 @@ class ExportMonitor extends StatefulWidget {
 class _ExportMonitorState extends State<ExportMonitor> {
   final _clock = Stopwatch()..start();
   Timer? _timer;
+
   @override
   void initState() {
     super.initState();
@@ -64,127 +66,149 @@ class _ExportMonitorState extends State<ExportMonitor> {
       child: SafeArea(
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            Container(
+              key: const ValueKey('export-monitor-header'),
+              height: kMinInteractiveDimension,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                gradient: StudioGradients.bar(colors),
+                border: Border(
+                  bottom: BorderSide(color: colors.outlineVariant),
+                ),
+              ),
               child: Row(
                 children: [
                   Container(
-                    width: 34,
-                    height: 34,
+                    width: 26,
+                    height: 26,
+                    alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: colors.primaryContainer,
-                      borderRadius: BorderRadius.circular(10),
+                      color: colors.surfaceContainerLowest,
+                      border: Border.all(color: colors.outlineVariant),
                     ),
                     child: Icon(
                       Icons.video_settings_rounded,
-                      color: colors.onPrimaryContainer,
-                      size: 18,
+                      color: colors.primary,
+                      size: 15,
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   Text(
                     'Export',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
                       color: colors.onSurface,
                     ),
                   ),
                   const Spacer(),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
+                      horizontal: 8,
+                      vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: colors.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(20),
+                      color: colors.surfaceContainerLowest,
+                      border: Border.all(color: colors.outlineVariant),
                     ),
                     child: Text(
                       '1 JOB',
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: colors.onSurfaceVariant,
                         fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 1.2,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.0,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ),
                 ],
               ),
             ),
-            const Divider(height: 1),
             Expanded(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final wide = constraints.maxWidth >= 700;
-                  final previewHeight = wide
-                      ? (constraints.maxHeight - 64).clamp(160.0, 480.0)
-                      : (constraints.maxHeight * .43).clamp(120.0, 310.0);
-                  final scene = Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        height: previewHeight,
-                        child: AspectRatio(
-                          aspectRatio: 9 / 16,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: colors.outlineVariant.withValues(
-                                  alpha: 0.5,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: StudioGradients.well(colors),
+                ),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final wide = constraints.maxWidth >= 700;
+                    final previewHeight = wide
+                        ? (constraints.maxHeight - 56).clamp(160.0, 480.0)
+                        : (constraints.maxHeight * .42).clamp(120.0, 320.0);
+                    final scene = Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          height: previewHeight,
+                          child: AspectRatio(
+                            aspectRatio: 9 / 16,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                border: Border.all(
+                                  color: colors.outlineVariant,
                                 ),
                               ),
-                            ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(14),
-                              child: ColoredBox(
-                                color: Colors.black,
-                                child: widget.preview,
+                              child: ClipRect(
+                                child: ColoredBox(
+                                  color: Colors.black,
+                                  child: widget.preview,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'SCENE PREVIEW · ${_time(widget.position)} / ${_time(widget.duration)}',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: colors.onSurfaceVariant,
-                          fontSize: 10,
-                          letterSpacing: 1,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+                        const SizedBox(height: 8),
+                        Text(
+                          'SCENE PREVIEW · ${_time(widget.position)} / ${_time(widget.duration)}',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                            fontSize: 10,
+                            letterSpacing: 1,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
                         ),
-                      ),
-                    ],
-                  );
-                  final job = _job(context);
-                  return Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1000),
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.all(20),
-                        child: wide
-                            ? Row(
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  Expanded(child: scene),
-                                  const SizedBox(width: 28),
-                                  Expanded(child: job),
-                                ],
-                              )
-                            : Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  scene,
-                                  const SizedBox(height: 24),
-                                  job,
-                                ],
+                      ],
+                    );
+                    final job = _job(context);
+                    if (wide) {
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: scene,
                               ),
+                            ),
+                          ),
+                          const VerticalDivider(width: 1),
+                          Expanded(
+                            child: SingleChildScrollView(
+                              padding: EdgeInsets.zero,
+                              child: job,
+                            ),
+                          ),
+                        ],
+                      );
+                    }
+                    return SingleChildScrollView(
+                      padding: EdgeInsets.zero,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Center(child: scene),
+                          ),
+                          const Divider(height: 1),
+                          job,
+                        ],
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
             ),
           ],
@@ -197,36 +221,40 @@ class _ExportMonitorState extends State<ExportMonitor> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final value = widget.progress?.clamp(0.0, 1.0);
-    return Card(
-      margin: EdgeInsets.zero,
-      color: colors.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.55)),
+    return Container(
+      key: const ValueKey('export-monitor-job-panel'),
+      decoration: BoxDecoration(
+        gradient: StudioGradients.panel(colors),
+        border: Border(bottom: BorderSide(color: colors.outlineVariant)),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              gradient: StudioGradients.bar(colors),
+              border: Border(bottom: BorderSide(color: colors.outlineVariant)),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Container(
-                  width: 38,
-                  height: 38,
+                  width: 28,
+                  height: 28,
+                  alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: colors.secondaryContainer,
-                    borderRadius: BorderRadius.circular(12),
+                    color: colors.surfaceContainerLowest,
+                    border: Border.all(color: colors.outlineVariant),
                   ),
                   child: Icon(
                     Icons.movie_outlined,
-                    color: colors.onSecondaryContainer,
-                    size: 20,
+                    color: colors.primary,
+                    size: 16,
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -240,9 +268,11 @@ class _ExportMonitorState extends State<ExportMonitor> {
                           color: colors.onSurface,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 2),
                       Text(
                         widget.format,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: colors.onSurfaceVariant,
                           fontSize: 11,
@@ -251,106 +281,10 @@ class _ExportMonitorState extends State<ExportMonitor> {
                     ],
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                for (var i = 0; i < 3; i++) ...[
-                  if (i > 0) const SizedBox(width: 10),
-                  Expanded(
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 220),
-                      curve: M3Curves.fastEffects,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: i == widget.phase.index
-                            ? colors.secondaryContainer.withValues(alpha: 0.7)
-                            : colors.surfaceContainerHigh.withValues(
-                                alpha: 0.5,
-                              ),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            i < widget.phase.index
-                                ? Icons.check_circle
-                                : Icons.circle,
-                            size: 10,
-                            color: i <= widget.phase.index
-                                ? colors.primary
-                                : colors.outlineVariant,
-                          ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              ['Prepare', 'Encode', 'Finish'][i],
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: i == widget.phase.index
-                                    ? FontWeight.w600
-                                    : FontWeight.w400,
-                                color: i == widget.phase.index
-                                    ? colors.onSecondaryContainer
-                                    : colors.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-            const SizedBox(height: 18),
-            Text(
-              widget.status,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: colors.onSurface,
-                fontSize: 13,
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 12),
-            if (value != null)
-              M3WavyProgressBar(
-                progress: value,
-                phase: widget.position * 3.2 * pi,
-                color: colors.primary,
-                trackColor: colors.surfaceContainerHighest,
-              )
-            else
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: null,
-                  minHeight: 6,
-                  color: colors.primary,
-                  backgroundColor: colors.surfaceContainerHighest,
-                ),
-              ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Text(
-                  'Elapsed ${_time(_clock.elapsedMilliseconds / 1000)}',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.onSurfaceVariant,
-                    fontSize: 11,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-                const Spacer(),
+                const SizedBox(width: 10),
                 Text(
                   value == null ? 'Starting…' : '${(value * 100).floor()}%',
-                  style: theme.textTheme.labelMedium?.copyWith(
+                  style: theme.textTheme.labelLarge?.copyWith(
                     color: colors.primary,
                     fontWeight: FontWeight.w700,
                     fontFeatures: const [FontFeature.tabularFigures()],
@@ -358,27 +292,170 @@ class _ExportMonitorState extends State<ExportMonitor> {
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            Row(
+          ),
+          Container(
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerLowest,
+              border: Border(bottom: BorderSide(color: colors.outlineVariant)),
+            ),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < 3; i++) ...[
+                    if (i > 0)
+                      Container(width: 1, color: colors.outlineVariant),
+                    Expanded(
+                      child: _PhaseCell(
+                        label: const ['Prepare', 'Encode', 'Finish'][i],
+                        completed: i < widget.phase.index,
+                        active: i == widget.phase.index,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (value != null)
+                  Container(
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: colors.surfaceContainerLowest,
+                      border: Border.all(color: colors.outlineVariant),
+                    ),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: FractionallySizedBox(
+                        widthFactor: value,
+                        heightFactor: 1,
+                        child: ColoredBox(color: colors.primary),
+                      ),
+                    ),
+                  )
+                else
+                  LinearProgressIndicator(
+                    value: null,
+                    minHeight: 6,
+                    borderRadius: BorderRadius.zero,
+                    color: colors.primary,
+                    backgroundColor: colors.surfaceContainerHighest,
+                  ),
+                const SizedBox(height: 10),
+                Text(
+                  widget.status,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurface,
+                    fontSize: 13,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsetsDirectional.fromSTEB(12, 6, 8, 6),
+            decoration: BoxDecoration(
+              gradient: StudioGradients.bar(colors),
+              border: Border(top: BorderSide(color: colors.outlineVariant)),
+            ),
+            child: Row(
               children: [
                 Expanded(
-                  child: Text(
-                    'Exports continue in the background',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                      fontSize: 11,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Elapsed ${_time(_clock.elapsedMilliseconds / 1000)}',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colors.onSurface,
+                          fontSize: 11,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      Text(
+                        'Exports continue in the background',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 TextButton.icon(
                   onPressed: widget.onCancel,
-                  icon: const Icon(Icons.close, size: 16),
+                  icon: const Icon(Icons.close, size: 15),
                   label: const Text('Cancel export'),
                 ),
               ],
             ),
-          ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PhaseCell extends StatelessWidget {
+  final String label;
+  final bool completed;
+  final bool active;
+
+  const _PhaseCell({
+    required this.label,
+    required this.completed,
+    required this.active,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+      decoration: BoxDecoration(
+        gradient: active ? StudioGradients.activeTab(colors) : null,
+        border: Border(
+          bottom: BorderSide(
+            color: active ? colors.primary : Colors.transparent,
+            width: 2,
+          ),
         ),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            completed ? Icons.check : Icons.circle,
+            size: completed ? 12 : 7,
+            color: (completed || active) ? colors.primary : colors.outline,
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                color: active
+                    ? colors.primary
+                    : completed
+                    ? colors.onSurface
+                    : colors.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
