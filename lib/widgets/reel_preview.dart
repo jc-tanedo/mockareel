@@ -14,6 +14,15 @@ import 'place_overlay.dart';
 import 'streetview_canvas.dart';
 export 'place_overlay.dart';
 
+/// Shares the monitor's playhead with the timeline dock.
+class PreviewPlayhead extends ValueNotifier<double> {
+  PreviewPlayhead() : super(0);
+
+  ValueChanged<double>? _seek;
+
+  void seek(double seconds) => _seek?.call(seconds);
+}
+
 class TimelinePreview extends StatefulWidget {
   final ReelProject project;
   final int selected;
@@ -22,6 +31,9 @@ class TimelinePreview extends StatefulWidget {
   final double? initialPosition;
   final bool loop;
   final bool autoPlay;
+  final PreviewPlayhead? playhead;
+  final List<Widget>? editorActions;
+  final bool showScrubber;
   const TimelinePreview({
     super.key,
     required this.project,
@@ -31,6 +43,9 @@ class TimelinePreview extends StatefulWidget {
     this.maxHeight = 420,
     this.loop = true,
     this.autoPlay = true,
+    this.playhead,
+    this.editorActions,
+    this.showScrubber = true,
   });
   @override
   State<TimelinePreview> createState() => _TimelinePreviewState();
@@ -54,6 +69,23 @@ class _TimelinePreviewState extends State<TimelinePreview>
       ? widget.project.startOf(widget.selected)
       : widget.project.startOf(widget.selected) +
             TemplateLayout.transitionDuration(widget.project, widget.selected);
+
+  void _reportPosition() => widget.playhead?.value = _position;
+
+  void _syncPlayhead() {
+    widget.playhead?._seek = _seek;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _reportPosition();
+    });
+  }
+
+  void _seek(double seconds) {
+    _userPaused = true;
+    _ticker.stop();
+    setState(() => _position = seconds.clamp(0, _duration));
+    _reportPosition();
+  }
+
   void _pause() {
     _ticker.stop();
     if (mounted) setState(() {});
@@ -67,6 +99,7 @@ class _TimelinePreviewState extends State<TimelinePreview>
     if (_ticker.isActive) _ticker.stop();
     _ticker.start();
     setState(() {});
+    _reportPosition();
   }
 
   void _tick(Duration elapsed) {
@@ -74,6 +107,7 @@ class _TimelinePreviewState extends State<TimelinePreview>
     if (_duration <= 0) {
       _ticker.stop();
       setState(() => _position = 0);
+      _reportPosition();
       return;
     }
     final raw = _base + elapsed.inMicroseconds / 1000000;
@@ -85,6 +119,7 @@ class _TimelinePreviewState extends State<TimelinePreview>
       if (position >= _duration) _ticker.stop();
       setState(() => _position = position);
     }
+    _reportPosition();
   }
 
   @override
@@ -93,6 +128,7 @@ class _TimelinePreviewState extends State<TimelinePreview>
     WidgetsBinding.instance.addObserver(this);
     _ticker = createTicker(_tick);
     _position = widget.initialPosition ?? _selectedStart;
+    _syncPlayhead();
   }
 
   @override
@@ -132,6 +168,11 @@ class _TimelinePreviewState extends State<TimelinePreview>
     if (_position >= _duration && _ticker.isActive && !widget.loop) {
       _pause();
     }
+    if (oldWidget.playhead != widget.playhead &&
+        oldWidget.playhead?._seek == _seek) {
+      oldWidget.playhead?._seek = null;
+    }
+    _syncPlayhead();
   }
 
   @override
@@ -141,6 +182,7 @@ class _TimelinePreviewState extends State<TimelinePreview>
 
   @override
   void dispose() {
+    if (widget.playhead?._seek == _seek) widget.playhead?._seek = null;
     WidgetsBinding.instance.removeObserver(this);
     _ticker.dispose();
     super.dispose();
@@ -151,6 +193,59 @@ class _TimelinePreviewState extends State<TimelinePreview>
     final p = widget.project;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final editor = widget.editorActions != null;
+    final canvas = Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: widget.maxHeight),
+        child: AspectRatio(
+          aspectRatio: 9 / 16,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(
+                color: colors.outlineVariant.withValues(alpha: 0.45),
+              ),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: ReelCanvas(
+                project: p,
+                position: _position,
+                playing: _playing,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final scrubber = Semantics(
+      label: 'Preview position',
+      container: true,
+      child: Slider(
+        value: min(_position, _duration),
+        max: max(.01, _duration),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        semanticFormatterCallback: (value) =>
+            '${value.toStringAsFixed(1)} seconds',
+        onChangeStart: (_) {
+          _userPaused = true;
+          _pause();
+        },
+        onChanged: p.clips.isEmpty ? null : _seek,
+      ),
+    );
+    final elapsed = Padding(
+      padding: const EdgeInsetsDirectional.only(end: 8),
+      child: Text(
+        '${_position.toStringAsFixed(p.isStreetview ? 2 : 1)} / '
+        '${_duration.toStringAsFixed(p.isStreetview ? 2 : 1)}s',
+        style: theme.textTheme.labelSmall?.copyWith(
+          fontSize: 11,
+          color: colors.onSurfaceVariant,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -162,32 +257,18 @@ class _TimelinePreviewState extends State<TimelinePreview>
             totalDuration: _duration,
             playing: _playing,
           ),
-        Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: widget.maxHeight),
-            child: AspectRatio(
-              aspectRatio: 9 / 16,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(
-                    color: colors.outlineVariant.withValues(alpha: 0.45),
-                  ),
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: ReelCanvas(
-                    project: p,
-                    position: _position,
-                    playing: _playing,
-                  ),
-                ),
-              ),
+        if (editor)
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: canvas,
             ),
-          ),
-        ),
+          )
+        else
+          canvas,
         Container(
-          margin: const EdgeInsets.only(top: 4),
+          height: editor ? kMinInteractiveDimension : null,
+          margin: editor ? null : const EdgeInsets.only(top: 4),
           decoration: BoxDecoration(
             color: colors.surfaceContainerLow,
             border: Border(top: BorderSide(color: colors.outlineVariant)),
@@ -208,12 +289,13 @@ class _TimelinePreviewState extends State<TimelinePreview>
                         } else {
                           setState(() => _position = 0);
                         }
+                        _reportPosition();
                       },
                 icon: const Icon(Icons.replay, size: 18),
               ),
               IconButton(
                 tooltip: _playing ? 'Pause preview' : 'Play preview',
-                color: colors.primary,
+                color: colors.onSurface,
                 onPressed: p.clips.isEmpty
                     ? null
                     : () {
@@ -225,43 +307,34 @@ class _TimelinePreviewState extends State<TimelinePreview>
                           _play();
                         }
                       },
-                icon: Icon(
-                  _playing ? Icons.pause_circle_filled : Icons.play_circle_fill,
-                  size: 22,
-                ),
+                icon: Icon(_playing ? Icons.pause : Icons.play_arrow, size: 22),
               ),
-              Expanded(
-                child: Semantics(
-                  label: 'Preview position',
-                  container: true,
-                  child: Slider(
-                    value: min(_position, _duration),
-                    max: max(.01, _duration),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    semanticFormatterCallback: (value) =>
-                        '${value.toStringAsFixed(1)} seconds',
-                    onChangeStart: (_) {
-                      _userPaused = true;
-                      _pause();
-                    },
-                    onChanged: p.clips.isEmpty
-                        ? null
-                        : (v) => setState(() => _position = v),
+              if (!editor) ...[
+                Expanded(child: scrubber),
+                elapsed,
+              ] else if (widget.showScrubber && p.clips.isNotEmpty)
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (_, bounds) => Row(
+                      children: [
+                        Expanded(child: scrubber),
+                        if (bounds.maxWidth >= 148 &&
+                            MediaQuery.textScalerOf(context).scale(11) <= 17)
+                          elapsed,
+                      ],
+                    ),
+                  ),
+                )
+              else
+                Expanded(
+                  child: Text(
+                    'Preview',
+                    style: theme.textTheme.labelMedium,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: 8),
-                child: Text(
-                  '${_position.toStringAsFixed(p.isStreetview ? 2 : 1)} / '
-                  '${_duration.toStringAsFixed(p.isStreetview ? 2 : 1)}s',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    fontSize: 11,
-                    color: colors.onSurfaceVariant,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
+              ...?widget.editorActions,
             ],
           ),
         ),

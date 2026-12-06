@@ -139,75 +139,86 @@ class _EditorNumberFieldState extends State<EditorNumberField> {
           value,
           textAlign: TextAlign.end,
           style: theme.textTheme.labelLarge?.copyWith(
-            color: _enabled ? colors.onSurface : colors.onSurfaceVariant,
+            color: _enabled ? colors.primary : colors.onSurfaceVariant,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
       ),
     );
 
-    return Row(
+    final row = Row(
       children: [
-        Expanded(child: ExcludeSemantics(child: Text(widget.label))),
+        Expanded(
+          flex: 3,
+          child: ExcludeSemantics(
+            child: Text(widget.label, style: theme.textTheme.bodySmall),
+          ),
+        ),
         const SizedBox(width: 8),
-        Semantics(
-          container: true,
-          label: widget.label,
-          value: value,
-          button: true,
-          enabled: _enabled,
-          onTap: _enabled ? _edit : null,
-          onIncrease: increase,
-          onDecrease: decrease,
-          increasedValue: increase == null
-              ? null
-              : '${_format(next)}${widget.unit}',
-          decreasedValue: decrease == null
-              ? null
-              : '${_format(previous)}${widget.unit}',
-          excludeSemantics: true,
-          child: CallbackShortcuts(
-            bindings: {
-              if (increase != null)
-                const SingleActivator(LogicalKeyboardKey.arrowRight): increase,
-              if (decrease != null)
-                const SingleActivator(LogicalKeyboardKey.arrowLeft): decrease,
-            },
-            child: Tooltip(
-              message: 'Edit ${widget.label}',
-              child: GestureDetector(
-                onHorizontalDragStart: _enabled
-                    ? (_) => _dragValue = widget.value
-                    : null,
-                onHorizontalDragUpdate: _enabled
-                    ? (details) {
-                        final sensitivity = math.max(
-                          _step,
-                          (widget.max - widget.min) / 160,
-                        );
-                        _dragValue =
-                            (_dragValue + details.delta.dx * sensitivity).clamp(
-                              widget.min,
-                              widget.max,
-                            );
-                        _adjust(_dragValue);
-                      }
-                    : null,
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: InkWell(
-                    mouseCursor: _enabled
-                        ? SystemMouseCursors.resizeColumn
+        Expanded(
+          flex: 2,
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Semantics(
+              container: true,
+              label: widget.label,
+              value: value,
+              button: true,
+              enabled: _enabled,
+              onTap: _enabled ? _edit : null,
+              onIncrease: increase,
+              onDecrease: decrease,
+              increasedValue: increase == null
+                  ? null
+                  : '${_format(next)}${widget.unit}',
+              decreasedValue: decrease == null
+                  ? null
+                  : '${_format(previous)}${widget.unit}',
+              excludeSemantics: true,
+              child: CallbackShortcuts(
+                bindings: {
+                  if (increase != null)
+                    const SingleActivator(LogicalKeyboardKey.arrowRight):
+                        increase,
+                  if (decrease != null)
+                    const SingleActivator(LogicalKeyboardKey.arrowLeft):
+                        decrease,
+                },
+                child: Tooltip(
+                  message: 'Edit ${widget.label}',
+                  child: GestureDetector(
+                    onHorizontalDragStart: _enabled
+                        ? (_) => _dragValue = widget.value
                         : null,
-                    onFocusChange: (focused) =>
-                        setState(() => _focused = focused),
-                    onTap: _enabled ? _edit : null,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      child: Align(
-                        widthFactor: 1,
-                        heightFactor: 1,
-                        child: field,
+                    onHorizontalDragUpdate: _enabled
+                        ? (details) {
+                            final sensitivity = math.max(
+                              _step,
+                              (widget.max - widget.min) / 160,
+                            );
+                            _dragValue =
+                                (_dragValue + details.delta.dx * sensitivity)
+                                    .clamp(widget.min, widget.max);
+                            _adjust(_dragValue);
+                          }
+                        : null,
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: InkWell(
+                        mouseCursor: _enabled
+                            ? SystemMouseCursors.resizeColumn
+                            : null,
+                        onFocusChange: (focused) =>
+                            setState(() => _focused = focused),
+                        onTap: _enabled ? _edit : null,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          child: Align(
+                            widthFactor: 1,
+                            heightFactor: 1,
+                            child: field,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -217,6 +228,16 @@ class _EditorNumberFieldState extends State<EditorNumberField> {
           ),
         ),
       ],
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+            color: colors.outlineVariant.withValues(alpha: .5),
+          ),
+        ),
+      ),
+      child: row,
     );
   }
 }

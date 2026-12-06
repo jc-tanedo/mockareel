@@ -139,56 +139,60 @@ class _TextEditorState extends State<TextEditor> {
       hasPlaybackControls: false,
       previewFraction: .56,
       hint: 'DRAG TEXT TO POSITION',
-      previewBuilder: (height) => Center(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: height),
-          child: AspectRatio(
-            aspectRatio: 9 / 16,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: colors.outlineVariant.withValues(alpha: 0.45),
-                ),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(18),
-                child: FittedBox(
-                  child: SizedBox(
-                    width: 360,
-                    height: 640,
-                    child: Stack(
-                      children: [
-                        Positioned.fill(
-                          child: ReelCanvas(
-                            project: widget.project,
-                            position:
-                                widget.project.startOf(widget.selectedClip) +
-                                TemplateLayout.transitionDuration(
-                                  widget.project,
-                                  widget.selectedClip,
-                                ),
-                            animateIntro: false,
-                            showTags: false,
-                          ),
+      previewBuilder: (height, {required actions, required showScrubber}) =>
+          Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: height),
+              child: AspectRatio(
+                aspectRatio: 9 / 16,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: colors.outlineVariant.withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(18),
+                    child: FittedBox(
+                      child: SizedBox(
+                        width: 360,
+                        height: 640,
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: ReelCanvas(
+                                project: widget.project,
+                                position:
+                                    widget.project.startOf(
+                                      widget.selectedClip,
+                                    ) +
+                                    TemplateLayout.transitionDuration(
+                                      widget.project,
+                                      widget.selectedClip,
+                                    ),
+                                animateIntro: false,
+                                showTags: false,
+                              ),
+                            ),
+                            Positioned.fill(
+                              child: StoryTagLayer(
+                                tags: widget.project.tags,
+                                selectedId: _selected,
+                                onSelect: (t) =>
+                                    setState(() => _selected = t.id),
+                                onChanged: _change,
+                              ),
+                            ),
+                          ],
                         ),
-                        Positioned.fill(
-                          child: StoryTagLayer(
-                            tags: widget.project.tags,
-                            selectedId: _selected,
-                            onSelect: (t) => setState(() => _selected = t.id),
-                            onChanged: _change,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-      ),
       inspector: ListView(
         padding: const EdgeInsets.all(16),
         children: [

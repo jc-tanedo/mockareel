@@ -15,6 +15,7 @@ import '../widgets/creation_steps.dart';
 import '../widgets/editor_app_bar.dart';
 import '../widgets/editor_export_overlay.dart';
 import '../widgets/editor_workspace.dart';
+import '../widgets/editor_timeline.dart';
 import '../widgets/feed_canvas.dart';
 import '../widgets/feed_export_panel.dart';
 import '../widgets/feed_posts_editor.dart';
@@ -46,6 +47,7 @@ class _FeedEditorPageState extends State<FeedEditorPage>
   set _selected(int value) => _session.selected = value;
   ReelProject get p => _session.project;
   final _renderer = NativeRenderer(), _captureKey = GlobalKey();
+  final _playhead = PreviewPlayhead();
   late final _exportRunner = ExportRunner(
     onChanged: () {
       if (mounted) setState(() {});
@@ -223,6 +225,11 @@ class _FeedEditorPageState extends State<FeedEditorPage>
     if (_session.moveClip(index, delta)) _change();
   }
 
+  void _selectTimelinePost(int index) {
+    setState(() => _selected = index);
+    _selectSection(EditorSection.clips);
+  }
+
   void _removePost() {
     if (_busy || p.clips.isEmpty) return;
     FocusManager.instance.primaryFocus?.unfocus();
@@ -249,6 +256,7 @@ class _FeedEditorPageState extends State<FeedEditorPage>
 
   @override
   void dispose() {
+    _playhead.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _session.dispose();
     _exportRunner.detach();
@@ -301,17 +309,38 @@ class _FeedEditorPageState extends State<FeedEditorPage>
                 ? const SizedBox.expand()
                 : EditorWorkspace(
                     keyboardVisible: keyboard,
+                    timeline: p.clips.isEmpty
+                        ? null
+                        : EditorTimeline(
+                            project: p,
+                            playhead: _playhead,
+                            selectedIndex: _selected,
+                            onSelect: _selectTimelinePost,
+                            onMove: _busy
+                                ? null
+                                : (index, delta) {
+                                    _move(index, delta);
+                                    _selectSection(EditorSection.clips);
+                                  },
+                          ),
                     inspectorTabs: EditorNavigation(
                       selected: _section,
                       onSelected: _selectSection,
                     ),
-                    previewBuilder: (height) => TimelinePreview(
-                      key: ValueKey((p.id, _section, _selected)),
-                      project: p,
-                      selected: _section == EditorSection.clips ? _selected : 0,
-                      startAtBeginning: _section != EditorSection.clips,
-                      maxHeight: height,
-                    ),
+                    previewBuilder:
+                        (height, {required actions, required showScrubber}) =>
+                            TimelinePreview(
+                              key: ValueKey((p.id, _section, _selected)),
+                              project: p,
+                              playhead: _playhead,
+                              selected: _section == EditorSection.clips
+                                  ? _selected
+                                  : 0,
+                              startAtBeginning: _section != EditorSection.clips,
+                              maxHeight: height,
+                              editorActions: actions,
+                              showScrubber: showScrubber,
+                            ),
                     inspector: KeyedSubtree(
                       key: ValueKey(_section),
                       child: switch (_section) {

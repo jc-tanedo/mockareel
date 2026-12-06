@@ -40,16 +40,24 @@ class EditorNavigation extends StatelessWidget {
         child: Row(
           children: [
             for (final section in EditorSection.values)
-              Expanded(
+              Flexible(
                 child: Semantics(
                   selected: selected == section,
                   child: InkWell(
                     onTap: () => onSelected(section),
                     child: Container(
-                      alignment: Alignment.center,
-                      constraints: const BoxConstraints(minHeight: 48),
-                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      constraints: const BoxConstraints(
+                        minHeight: 44,
+                        minWidth: 68,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 8,
+                        horizontal: 12,
+                      ),
                       decoration: BoxDecoration(
+                        color: selected == section
+                            ? colors.surfaceContainerHigh
+                            : null,
                         border: Border(
                           bottom: BorderSide(
                             color: selected == section
@@ -59,16 +67,19 @@ class EditorNavigation extends StatelessWidget {
                           ),
                         ),
                       ),
-                      child: Text(
-                        switch (section) {
-                          EditorSection.clips => 'Clips',
-                          EditorSection.scene => 'Scene',
-                          EditorSection.audio => 'Audio',
-                        },
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: selected == section
-                              ? colors.primary
-                              : colors.onSurfaceVariant,
+                      child: Align(
+                        widthFactor: 1,
+                        child: Text(
+                          switch (section) {
+                            EditorSection.clips => 'Clips',
+                            EditorSection.scene => 'Scene',
+                            EditorSection.audio => 'Audio',
+                          },
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: selected == section
+                                ? colors.primary
+                                : colors.onSurfaceVariant,
+                          ),
                         ),
                       ),
                     ),

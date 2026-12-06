@@ -1,9 +1,16 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
 import '../model/project.dart';
 import 'media_frame.dart';
 
+/// Reorderable clip blocks scaled to the same ruler as playback.
 class ClipStrip extends StatelessWidget {
   final ReelProject project;
+  final ScrollController controller;
+  final List<double> starts;
+  final double pixelsPerSecond;
   final int selectedIndex;
   final ValueChanged<int> onSelectClip;
   final void Function(int index, int delta)? onMoveClip;
@@ -11,118 +18,157 @@ class ClipStrip extends StatelessWidget {
   const ClipStrip({
     super.key,
     required this.project,
+    required this.controller,
+    required this.starts,
+    required this.pixelsPerSecond,
     required this.selectedIndex,
     required this.onSelectClip,
-    this.onMoveClip,
+    required this.onMoveClip,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return SizedBox(
-      height: 60,
-      child: ReorderableListView.builder(
-        key: PageStorageKey('clip-strip-${project.id}'),
-        scrollDirection: Axis.horizontal,
-        buildDefaultDragHandles: false,
-        onReorderItem: (from, to) {
-          if (from != to) onMoveClip?.call(from, to - from);
-        },
-        itemCount: project.clips.length,
-        itemBuilder: (_, i) {
-          final clip = project.clips[i];
-          final active = i == selectedIndex;
-          final duration =
-              '${clip.duration.toStringAsFixed(clip.isGif ? 2 : 1)}s';
-          return Padding(
-            key: ValueKey(clip.id),
-            padding: const EdgeInsetsDirectional.only(end: 5),
-            child: SizedBox(
-              width: 110,
-              child: Material(
-                color: active
-                    ? colors.secondaryContainer
-                    : colors.surfaceContainerHigh,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(5),
-                  side: BorderSide(
-                    color: active ? colors.primary : colors.outlineVariant,
-                  ),
+    final label = Theme.of(context).textTheme.labelSmall;
+    final duration = project.duration;
+    Widget gap(double seconds, String name) {
+      final width = math.max(0.0, seconds) * pixelsPerSecond;
+      return SizedBox(
+        width: width,
+        child: width < 68
+            ? null
+            : Center(
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: label?.copyWith(color: colors.onSurfaceVariant),
                 ),
-                borderOnForeground: true,
-                clipBehavior: Clip.antiAlias,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Semantics(
-                        label: 'Clip ${i + 1}: ${clip.name}, $duration',
-                        selected: active,
-                        button: true,
-                        onTap: () => onSelectClip(i),
-                        excludeSemantics: true,
-                        child: Tooltip(
-                          message: clip.name,
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              ClipPoster(clip: clip),
-                              PositionedDirectional(
-                                start: 5,
-                                bottom: 5,
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: Colors.black87,
-                                    borderRadius: BorderRadius.circular(3),
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 3,
-                                    ),
-                                    child: Text(
-                                      duration,
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        color: Colors.white,
+              ),
+      );
+    }
+
+    return ReorderableListView.builder(
+      key: PageStorageKey('clip-strip-${project.id}'),
+      scrollController: controller,
+      scrollDirection: Axis.horizontal,
+      buildDefaultDragHandles: false,
+      header: gap(starts.first, 'Opening'),
+      onReorderItem: (from, to) {
+        if (from != to) onMoveClip?.call(from, to - from);
+      },
+      itemCount: project.clips.length,
+      itemBuilder: (_, index) {
+        final clip = project.clips[index];
+        final active = index == selectedIndex;
+        final width = clip.duration * pixelsPerSecond;
+        final last = index == project.clips.length - 1;
+        final nextStart = last ? duration : starts[index + 1];
+        final clipDuration =
+            '${clip.duration.toStringAsFixed(clip.isGif ? 2 : 1)}s';
+        final canDrag =
+            width >= 70 && onMoveClip != null && project.clips.length > 1;
+        return Row(
+          key: ValueKey(clip.id),
+          children: [
+            SizedBox(
+              width: width,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Material(
+                  color: active
+                      ? colors.primaryContainer
+                      : colors.surfaceContainerHigh,
+                  shape: RoundedRectangleBorder(
+                    side: BorderSide(
+                      color: active ? colors.primary : colors.outlineVariant,
+                    ),
+                  ),
+                  clipBehavior: Clip.hardEdge,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Semantics(
+                          label:
+                              'Clip ${index + 1}: ${clip.name}, $clipDuration',
+                          selected: active,
+                          button: true,
+                          onTap: () => onSelectClip(index),
+                          excludeSemantics: true,
+                          child: Tooltip(
+                            message: clip.name,
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                if (width >= 52)
+                                  Row(
+                                    children: [
+                                      SizedBox(
+                                        width: 27,
+                                        height: double.infinity,
+                                        child: ClipPoster(clip: clip),
                                       ),
-                                    ),
+                                      Expanded(
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                          ),
+                                          child: Text(
+                                            clip.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: label?.copyWith(
+                                              color: active
+                                                  ? colors.onPrimaryContainer
+                                                  : colors.onSurface,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                Material(
+                                  type: MaterialType.transparency,
+                                  child: InkWell(
+                                    onTap: () => onSelectClip(index),
                                   ),
                                 ),
-                              ),
-                              Material(
-                                type: MaterialType.transparency,
-                                child: InkWell(onTap: () => onSelectClip(i)),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (onMoveClip != null && project.clips.length > 1)
-                      ReorderableDragStartListener(
-                        index: i,
-                        child: Tooltip(
-                          message: 'Reorder ${clip.name}',
-                          child: Container(
-                            width: 48,
-                            height: double.infinity,
-                            color: Colors.transparent,
-                            child: Icon(
-                              Icons.drag_indicator,
-                              size: 18,
-                              color: active
-                                  ? colors.onSecondaryContainer
-                                  : colors.onSurfaceVariant,
+                              ],
                             ),
                           ),
                         ),
                       ),
-                  ],
+                      if (canDrag)
+                        ReorderableDragStartListener(
+                          index: index,
+                          child: Tooltip(
+                            message: 'Reorder ${clip.name}',
+                            child: Container(
+                              width: 40,
+                              height: double.infinity,
+                              color: Colors.transparent,
+                              child: Icon(
+                                Icons.drag_indicator,
+                                size: 16,
+                                color: active
+                                    ? colors.onPrimaryContainer
+                                    : colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          );
-        },
-      ),
+            gap(
+              nextStart - starts[index] - clip.duration,
+              last ? 'Ending' : 'Transition',
+            ),
+          ],
+        );
+      },
     );
   }
 }
