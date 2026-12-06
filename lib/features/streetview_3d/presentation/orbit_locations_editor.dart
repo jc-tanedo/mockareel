@@ -323,31 +323,37 @@ class _OrbitLocationsEditorState extends State<OrbitLocationsEditor> {
                               ),
                       ),
                       if (selected.mapPath case final path?)
-                        SizedBox(
-                          height: clips.isEmpty ? 170 : 220,
-                          child: ClipRect(
-                            child: clips.isEmpty
-                                ? OrbitMap(
-                                    path: path,
-                                    progress: 0,
-                                    dark: widget.project.darkOutput,
-                                  )
-                                : OrbitJourneyCanvas(
-                                    project: widget.project,
-                                    position:
-                                        StreetviewTimeline.mediaStart(
-                                          widget.project,
-                                          widget.project.clips.indexOf(
-                                            clips.first,
-                                          ),
-                                        ) +
-                                        clips.first.duration / 2,
-                                    playing: false,
-                                    overlayOnly: false,
-                                    posterOnly: true,
-                                    posters: const {},
-                                  ),
-                          ),
+                        EditorDisclosure(
+                          key: ValueKey(selected.id),
+                          title: 'Location preview',
+                          children: [
+                            SizedBox(
+                              height: clips.isEmpty ? 170 : 220,
+                              child: ClipRect(
+                                child: clips.isEmpty
+                                    ? OrbitMap(
+                                        path: path,
+                                        progress: 0,
+                                        dark: widget.project.darkOutput,
+                                      )
+                                    : OrbitJourneyCanvas(
+                                        project: widget.project,
+                                        position:
+                                            StreetviewTimeline.mediaStart(
+                                              widget.project,
+                                              widget.project.clips.indexOf(
+                                                clips.first,
+                                              ),
+                                            ) +
+                                            clips.first.duration / 2,
+                                        playing: false,
+                                        overlayOnly: false,
+                                        posterOnly: true,
+                                        posters: const {},
+                                      ),
+                              ),
+                            ),
+                          ],
                         ),
                       if (selected.mapPath != null &&
                           selected.place.latitude != null &&

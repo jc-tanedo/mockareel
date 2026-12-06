@@ -219,8 +219,8 @@ class _FeedEditorPageState extends State<FeedEditorPage>
     }
   }
 
-  void _move(int delta) {
-    if (_session.moveClip(_selected, delta)) _change();
+  void _move(int index, int delta) {
+    if (_session.moveClip(index, delta)) _change();
   }
 
   void _removePost() {
@@ -301,7 +301,10 @@ class _FeedEditorPageState extends State<FeedEditorPage>
                 ? const SizedBox.expand()
                 : EditorWorkspace(
                     keyboardVisible: keyboard,
-                    previewFraction: .43,
+                    inspectorTabs: EditorNavigation(
+                      selected: _section,
+                      onSelected: _selectSection,
+                    ),
                     previewBuilder: (height) => TimelinePreview(
                       key: ValueKey((p.id, _section, _selected)),
                       project: p,
@@ -337,12 +340,6 @@ class _FeedEditorPageState extends State<FeedEditorPage>
                         ),
                       },
                     ),
-                  ),
-            bottomNavigationBar: keyboard
-                ? null
-                : EditorNavigation(
-                    selected: _section,
-                    onSelected: _selectSection,
                   ),
           ),
           if (_exportRunner.running)

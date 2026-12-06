@@ -59,21 +59,8 @@ class MapsEditorInspector extends StatelessWidget {
     required this.onPreviewUpdated,
   });
 
-  Widget _addMediaButton() => FilledButton.icon(
-    onPressed: importing ? null : onPickMedia,
-    icon: importing
-        ? const SizedBox(
-            width: 16,
-            height: 16,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          )
-        : const Icon(Icons.add_photo_alternate_outlined),
-    label: Text(importing ? 'Importing media…' : 'Add media'),
-  );
-
   @override
   Widget build(BuildContext context) {
-    final addMedia = _addMediaButton();
     return switch (section) {
       EditorSection.scene => MapsPlaceEditor(
         project: project,
@@ -105,7 +92,6 @@ class MapsEditorInspector extends StatelessWidget {
         importing: importing,
         store: store,
         onPickMedia: onPickMedia,
-        addMediaButton: addMedia,
         onSelectClip: onSelectClip,
         onRemoveClip: onRemoveClip,
         onMoveClip: onMoveClip,

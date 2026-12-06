@@ -81,12 +81,16 @@ void main() {
     await tester.tap(turn);
     await tester.pumpAndSettle();
     expect(clip.streetview.turntable, true);
-    final angle = find.ancestor(
-      of: find.text('Turn angle'),
-      matching: find.byType(EditorSlider),
+    final angle = find.byTooltip('Edit Turn angle');
+    await tester.ensureVisible(angle);
+    await tester.tap(angle);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Turn angle'),
+      '7',
     );
-    tester.widget<EditorSlider>(angle).onChanged(7);
-    await tester.pump();
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
     expect(clip.streetview.turntableDegrees, 7);
     final reverse = find.widgetWithText(
       SwitchListTile,
@@ -111,12 +115,14 @@ void main() {
     expect(find.text('Opening map'), findsNothing);
     await tester.tap(find.text('Journey timing and ending'));
     await tester.pumpAndSettle();
-    final timing = find.ancestor(
-      of: find.text('Opening map'),
-      matching: find.byType(EditorSlider),
+    await tester.tap(find.byTooltip('Edit Opening map'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Opening map'),
+      '4',
     );
-    tester.widget<EditorSlider>(timing).onChanged(4);
-    await tester.pump();
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
     expect(project.streetview.openingMapSeconds, 4);
     expect(clip.duration, 3.5);
     expect(tester.takeException(), isNull);

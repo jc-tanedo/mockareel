@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../model/project.dart';
+import 'editor_number_field.dart';
 import 'editor_section_card.dart';
 
 class AudioEditor extends StatelessWidget {
@@ -94,9 +95,11 @@ class AudioEditor extends StatelessWidget {
                   ),
                 ),
               ),
-              EditorSlider(
+              EditorNumberField(
                 label: 'Volume',
-                valueLabel: '${(m.volume * 100).round()}%',
+                unit: '%',
+                scale: 100,
+                digits: 0,
                 value: m.volume,
                 min: 0,
                 max: 1,
@@ -128,14 +131,16 @@ class AudioEditor extends StatelessWidget {
             'Mix source audio from video clips with your soundtrack',
           ),
           children: [
-            EditorSlider(
+            EditorNumberField(
               label: 'Clip audio volume',
-              valueLabel: '${(project.clipAudioVolume * 100).round()}%',
+              unit: '%',
+              scale: 100,
+              digits: 0,
               value: project.clipAudioVolume,
               min: 0,
               max: 1,
               onChanged: (v) {
-                project.clipAudioVolume = v < .02 ? 0 : v;
+                project.clipAudioVolume = v;
                 onChanged();
               },
             ),
@@ -174,12 +179,12 @@ class AudioEditor extends StatelessWidget {
           ],
         ),
         if (m != null)
-          EditorSectionCard(
-            title: const Text('Timing & loop'),
+          EditorDisclosure(
+            title: 'Timing & loop',
             children: [
-              EditorSlider(
+              EditorNumberField(
                 label: 'Start music at',
-                valueLabel: '${m.trimStart.toStringAsFixed(1)}s',
+                unit: 's',
                 value: m.trimStart,
                 min: 0,
                 max: max(.001, m.sourceDuration - .1),
@@ -189,11 +194,9 @@ class AudioEditor extends StatelessWidget {
                   onChanged();
                 },
               ),
-              EditorSlider(
+              EditorNumberField(
                 label: 'Fade out',
-                valueLabel: m.fadeOutSeconds <= .05
-                    ? 'Off'
-                    : '${m.fadeOutSeconds.toStringAsFixed(1)}s',
+                unit: 's',
                 value: m.fadeOutSeconds,
                 min: 0,
                 max: 5,

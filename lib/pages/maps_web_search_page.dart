@@ -457,22 +457,6 @@ class _MapsWebSearchPageState extends State<MapsWebSearchPage> {
                   decoration: InputDecoration(
                     hintText: 'Place and city, or Google Maps link',
                     prefixIcon: const Icon(Icons.place_outlined),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(28),
-                      borderSide: BorderSide(
-                        color: colors.outlineVariant.withValues(alpha: 0.4),
-                      ),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(28),
-                      borderSide: BorderSide(
-                        color: colors.outlineVariant.withValues(alpha: 0.4),
-                      ),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(28),
-                      borderSide: BorderSide(color: colors.primary, width: 1.5),
-                    ),
                     suffixIcon: IconButton(
                       tooltip: 'Search Google Maps',
                       onPressed: _ready && !_busy ? _search : null,

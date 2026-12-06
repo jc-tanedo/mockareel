@@ -269,4 +269,158 @@ void main() {
     expect((await store.restore()).clips.first.name, 'Photo 1');
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('select a Maps clip and move it earlier from the clip menu', (
+    tester,
+  ) async {
+    await store.save(
+      ReelProject(
+        clips: [
+          ReelClip(id: 'a', path: 'a.jpg', name: 'Cafe', isVideo: false),
+          ReelClip(id: 'b', path: 'b.jpg', name: 'Menu board', isVideo: false),
+        ],
+      ),
+    );
+    await open(tester);
+    await tester.tap(find.byTooltip('Menu board'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Clip order'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Move earlier'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 800));
+    expect((await store.restore()).clips.map((clip) => clip.id), ['b', 'a']);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Maps shows common properties and reveals framing on demand', (
+    tester,
+  ) async {
+    await store.save(
+      ReelProject(
+        clips: [ReelClip(id: 'a', path: 'a.jpg', name: 'Cafe', isVideo: false)],
+      ),
+    );
+    await open(tester);
+    expect(find.byTooltip('Edit Duration').hitTestable(), findsOneWidget);
+    expect(find.text('Caption (optional)'), findsOneWidget);
+    expect(find.text('Card width'), findsNothing);
+    final framing = find.text('Framing');
+    await tester.ensureVisible(framing);
+    await tester.tap(framing);
+    await tester.pumpAndSettle();
+    final width = find.byTooltip('Edit Card width');
+    await tester.ensureVisible(width);
+    await tester.tap(width);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Card width'),
+      '246',
+    );
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 800));
+    expect((await store.restore()).clips.single.cardWidth, .75);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('caption uses a compact square field with a visible focus edge', (
+    tester,
+  ) async {
+    await store.save(
+      ReelProject(
+        clips: [ReelClip(id: 'a', path: 'a.jpg', name: 'Cafe', isVideo: false)],
+      ),
+    );
+    await open(tester);
+    final caption = find.widgetWithText(TextFormField, 'Caption (optional)');
+    final decorator = find.descendant(
+      of: caption,
+      matching: find.byType(InputDecorator),
+    );
+    final decoration = tester.widget<InputDecorator>(decorator).decoration;
+    final idle = decoration.enabledBorder! as OutlineInputBorder;
+    final focused = decoration.focusedBorder! as OutlineInputBorder;
+    final colors = Theme.of(tester.element(caption)).colorScheme;
+    expect(tester.getSize(caption).height, lessThanOrEqualTo(44));
+    expect(idle.borderRadius, BorderRadius.zero);
+    expect(idle.borderSide, BorderSide(color: colors.outline));
+    expect(focused.borderRadius, BorderRadius.zero);
+    expect(focused.borderSide.color, colors.primary);
+    await tester.tap(caption);
+    await tester.pumpAndSettle();
+    expect(tester.widget<InputDecorator>(decorator).isFocused, isTrue);
+  });
+
+  testWidgets('Maps reel motion can be edited in Scene before adding clips', (
+    tester,
+  ) async {
+    await open(tester);
+    expect(find.text('Motion'), findsNothing);
+    await tester.tap(find.text('Scene'));
+    await tester.pumpAndSettle();
+    final motion = find.text('Motion');
+    await tester.scrollUntilVisible(
+      motion,
+      120,
+      scrollable: find
+          .descendant(
+            of: find.byKey(const ValueKey('place-inspector-0')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(find.text('Slide speed'), findsNothing);
+    await tester.tap(motion);
+    await tester.pumpAndSettle();
+    final slide = find.byTooltip('Edit Slide speed');
+    await tester.ensureVisible(slide);
+    await tester.tap(slide);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Slide speed'),
+      '0.5',
+    );
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 800));
+    expect((await store.restore()).slideSeconds, .5);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the Maps header accepts an exact zoom level in API mode', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'mapsApiKey': 'test-key',
+      'mapsUseApiHeaders': true,
+    });
+    await store.save(ReelProject(headerMode: 'map'));
+    await open(tester);
+    await tester.tap(find.text('Scene'));
+    await tester.pumpAndSettle();
+    final zoom = find.byTooltip('Edit Map zoom');
+    await tester.scrollUntilVisible(
+      zoom,
+      150,
+      scrollable: find
+          .descendant(
+            of: find.byKey(const ValueKey('place-inspector-0')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(zoom);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Map zoom'),
+      '18',
+    );
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 800));
+    expect((await store.restore()).mapZoom, 18);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

@@ -1,9 +1,10 @@
+import 'dart:ui' show SemanticsAction;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockareel/model/audio_mix.dart';
 import 'package:mockareel/model/project.dart';
 import 'package:mockareel/widgets/audio_editor.dart';
-import 'package:mockareel/widgets/editor_section_card.dart';
 
 void main() {
   test(
@@ -160,16 +161,36 @@ void main() {
       );
 
       await pump();
-      expect(find.text('Fade out'), findsOneWidget);
-      final clipAudioSlider = find.descendant(
-        of: find.widgetWithText(EditorSectionCard, 'Original clip audio'),
-        matching: find.byType(Slider),
-      );
-      await tester.ensureVisible(clipAudioSlider);
+      expect(find.text('Fade out'), findsNothing);
+      final clipAudio = find.byTooltip('Edit Clip audio volume');
+      await tester.ensureVisible(clipAudio);
       await tester.pump();
-      await tester.tapAt(tester.getCenter(clipAudioSlider));
+      final semantics = tester.ensureSemantics();
+      try {
+        await tester.pump();
+        final volume = tester.getSemantics(
+          find.bySemanticsLabel('Clip audio volume'),
+        );
+        expect(
+          volume.getSemanticsData().hasAction(SemanticsAction.increase),
+          true,
+        );
+      } finally {
+        semantics.dispose();
+      }
+      await tester.tap(clipAudio);
+      await tester.pumpAndSettle();
+      final field = find.widgetWithText(TextFormField, 'Clip audio volume');
+      await tester.enterText(field, '105');
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
+      expect(find.text('0 to 100%'), findsOneWidget);
+      expect(project.clipAudioVolume, 0);
+      await tester.enterText(field, '65');
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
       await pump();
-      expect(project.clipAudioVolume, greaterThan(0));
+      expect(project.clipAudioVolume, .65);
       expect(changes, greaterThan(0));
 
       final clip2Chip = find.text('Clip 2');
@@ -180,6 +201,22 @@ void main() {
       await pump();
       expect(project.clips[0].muted, false);
       expect(project.clips[1].muted, true);
+
+      final timing = find.text('Timing & loop');
+      await tester.scrollUntilVisible(timing, 120);
+      await tester.tap(timing);
+      await tester.pumpAndSettle();
+      final fade = find.byTooltip('Edit Fade out');
+      await tester.ensureVisible(fade);
+      await tester.tap(fade);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Fade out'),
+        '2.5',
+      );
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
+      expect(project.music!.fadeOutSeconds, 2.5);
     },
   );
 }

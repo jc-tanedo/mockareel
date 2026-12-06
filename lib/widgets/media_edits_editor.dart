@@ -6,6 +6,7 @@ import '../services/media_edits.dart';
 import '../services/native_renderer.dart';
 import 'blur_spot_preview.dart';
 import 'editor_section_card.dart';
+import 'editor_number_field.dart';
 
 class MediaEditsEditor extends StatefulWidget {
   final ReelClip clip;
@@ -113,14 +114,16 @@ class _MediaEditsEditorState extends State<MediaEditsEditor> {
               _change();
             },
           ),
-          Text(
-            '${edits.lens == 'pincushion' ? 'Pincushion' : 'Fisheye'} strength · ${(edits.strength * 100).round()}%',
-            style: textTheme.bodySmall?.copyWith(
-              color: colors.onSurfaceVariant,
-            ),
-          ),
-          Slider(
+          EditorNumberField(
+            label: edits.lens == 'pincushion'
+                ? 'Pincushion strength'
+                : 'Fisheye strength',
+            unit: '%',
+            digits: 0,
+            scale: 100,
             value: edits.strength,
+            min: 0,
+            max: 1,
             onChanged: (v) {
               edits.strength = v;
               _change();
@@ -235,12 +238,14 @@ class _MediaEditsEditorState extends State<MediaEditsEditor> {
                 color: colors.onSurfaceVariant,
               ),
             ),
-            Slider(
+            EditorNumberField(
+              label: 'Spot size',
+              unit: '%',
+              digits: 0,
+              scale: 200,
               value: selected.radius,
               min: .025,
               max: .3,
-              semanticFormatterCallback: (v) =>
-                  'Spot size ${(v * 200).round()} percent',
               onChanged: (v) {
                 selected.radius = v;
                 _change();

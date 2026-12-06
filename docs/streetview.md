@@ -68,7 +68,7 @@ come from the selected map; output theme changes the interface, not map pixels.
 
 ## Media effects
 
-Open **Clip tools** for the selected clip to find **Media effects**.
+Open **Street View settings** for the selected clip to find **Media effects**.
 Enable **Lens effect**, choose **Fisheye** or **Pincushion**, and adjust its
 strength from 0–100%. For photos, use **Add blur spot** to
 create up to eight feathered circular spots. Drag a circle on the source preview,

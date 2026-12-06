@@ -1,8 +1,9 @@
-import 'editor_section_card.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../model/project.dart';
 import '../model/template_layout.dart';
+import 'editor_number_field.dart';
+import 'editor_section_card.dart';
 import 'reel_preview.dart';
 import 'story_tags.dart';
 import 'editor_workspace.dart';
@@ -103,12 +104,7 @@ class _TextEditorState extends State<TextEditor> {
                     fontSize: 26,
                     fontWeight: FontWeight.w700,
                   ),
-                  decoration: const InputDecoration(
-                    hintText: 'Say something…',
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                  ),
+                  decoration: const InputDecoration(hintText: 'Say something…'),
                 ),
               ],
             ),
@@ -141,6 +137,7 @@ class _TextEditorState extends State<TextEditor> {
     return EditorWorkspace(
       keyboardVisible: widget.keyboardVisible,
       hasPlaybackControls: false,
+      previewFraction: .56,
       hint: 'DRAG TEXT TO POSITION',
       previewBuilder: (height) => Center(
         child: ConstrainedBox(
@@ -339,9 +336,10 @@ class _TextEditorState extends State<TextEditor> {
             EditorSectionCard(
               title: const Text('Transform'),
               children: [
-                EditorSlider(
+                EditorNumberField(
                   label: 'Size',
-                  valueLabel: '${tag.size.round()}',
+                  unit: ' px',
+                  digits: 0,
                   value: tag.size,
                   min: 10,
                   max: 48,
@@ -350,9 +348,11 @@ class _TextEditorState extends State<TextEditor> {
                     _change();
                   },
                 ),
-                EditorSlider(
+                EditorNumberField(
                   label: 'Rotation',
-                  valueLabel: '${(tag.rotation * 180 / pi).round()}°',
+                  unit: '°',
+                  scale: 180 / pi,
+                  digits: 0,
                   value: tag.rotation,
                   min: -pi,
                   max: pi,

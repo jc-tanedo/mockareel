@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockareel/model/project.dart';
 import 'package:mockareel/services/project_store.dart';
+import 'package:mockareel/theme/app_theme.dart';
 import 'package:mockareel/widgets/place_actions_editor.dart';
 import 'package:mockareel/widgets/text_editor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -176,6 +177,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(p.tags.single.x, greaterThan(.5));
       expect(p.tags.single.y, greaterThan(.4));
+      final rotation = find.byTooltip('Edit Rotation');
+      await tester.scrollUntilVisible(rotation, 120);
+      await tester.pumpAndSettle();
+      await tester.tap(rotation);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Rotation'),
+        '90',
+      );
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
+      expect(p.tags.single.rotation, closeTo(1.5708, .0001));
       await tester.ensureVisible(find.byTooltip('Duplicate tag'));
       await tester.tap(find.byTooltip('Duplicate tag'));
       await tester.pumpAndSettle();
@@ -188,4 +201,31 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+
+  testWidgets('the text overlay composer uses the shared square input', (
+    tester,
+  ) async {
+    final project = ReelProject();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(),
+        home: Scaffold(
+          body: TextEditor(project: project, onChanged: () {}),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Add text'));
+    await tester.pumpAndSettle();
+    final decorator = tester.widget<InputDecorator>(
+      find.byType(InputDecorator),
+    );
+    final border = decorator.decoration.focusedBorder;
+    expect(border, isA<OutlineInputBorder>());
+    expect((border! as OutlineInputBorder).borderRadius, BorderRadius.zero);
+    await tester.enterText(find.byType(TextField), 'Weekend');
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(project.tags.single.text, 'Weekend');
+  });
 }

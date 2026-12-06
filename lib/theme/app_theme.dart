@@ -106,6 +106,11 @@ ThemeData buildAppTheme([AppThemePreset? preset]) {
     surfaceContainerHigh: const Color(0xff24222d),
     surfaceContainerHighest: const Color(0xff2e2c3a),
   );
+  OutlineInputBorder inputBorder(Color color, {double width = 1}) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.zero,
+        borderSide: BorderSide(color: color, width: width),
+      );
 
   return ThemeData(
     useMaterial3: true,
@@ -170,29 +175,21 @@ ThemeData buildAppTheme([AppThemePreset? preset]) {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: colorScheme.surfaceContainerHigh,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      fillColor: colorScheme.surfaceContainerLow,
+      isDense: true,
+      constraints: const BoxConstraints(minHeight: 40),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       labelStyle: TextStyle(color: colorScheme.onSurfaceVariant),
       hintStyle: TextStyle(
         color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
       ),
       helperStyle: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 12),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-        ),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.35),
-        ),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
-      ),
+      border: inputBorder(colorScheme.outline),
+      enabledBorder: inputBorder(colorScheme.outline),
+      focusedBorder: inputBorder(colorScheme.primary, width: 1.5),
+      disabledBorder: inputBorder(colorScheme.outlineVariant),
+      errorBorder: inputBorder(colorScheme.error),
+      focusedErrorBorder: inputBorder(colorScheme.error, width: 1.5),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(

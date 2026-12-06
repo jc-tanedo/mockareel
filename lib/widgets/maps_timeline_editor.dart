@@ -2,12 +2,11 @@ import 'package:flutter/material.dart';
 import '../features/streetview_3d/presentation/orbit_location_picker.dart';
 import '../model/project.dart';
 import '../services/project_store.dart';
-import 'clip_strip.dart';
+import 'clip_inspector_layout.dart';
+import 'clip_properties.dart';
 import 'editor_section_card.dart';
 import 'empty_placeholder.dart';
 import 'streetview_inspector.dart';
-
-export 'clip_strip.dart';
 
 class MapsTimelineEditor extends StatelessWidget {
   final ReelProject project;
@@ -16,7 +15,6 @@ class MapsTimelineEditor extends StatelessWidget {
   final bool importing;
   final ProjectStore store;
   final VoidCallback onPickMedia;
-  final Widget addMediaButton;
   final ValueChanged<int> onSelectClip;
   final ValueChanged<int> onRemoveClip;
   final void Function(int index, int delta) onMoveClip;
@@ -32,7 +30,6 @@ class MapsTimelineEditor extends StatelessWidget {
     required this.importing,
     required this.store,
     required this.onPickMedia,
-    required this.addMediaButton,
     required this.onSelectClip,
     required this.onRemoveClip,
     required this.onMoveClip,
@@ -42,401 +39,124 @@ class MapsTimelineEditor extends StatelessWidget {
     required this.onPreviewUpdated,
   });
 
-  Widget _framingControl(
-    String label,
-    double value,
-    double min,
-    double max,
-    String valueLabel,
-    ValueChanged<double> change,
-  ) => EditorSlider(
-    label: label,
-    valueLabel: valueLabel,
-    value: value.clamp(min, max),
-    min: min,
-    max: max > min ? max : min + .001,
-    onChanged: change,
+  Widget _clipProperties(ReelClip clip) => ClipProperties(
+    key: ValueKey(clip.id),
+    clip: clip,
+    showCardSize: !project.isStreetview,
+    onChanged: onChanged,
+    caption: TextFormField(
+      key: ValueKey('caption-${clip.id}'),
+      initialValue: clip.caption,
+      maxLength: 120,
+      decoration: const InputDecoration(
+        labelText: 'Caption (optional)',
+        counterText: '',
+      ),
+      onChanged: (value) {
+        clip.caption = value;
+        onChanged();
+      },
+    ),
   );
 
-  static Widget buildClipStrip({
-    required BuildContext context,
-    required ReelProject project,
-    required int selectedIndex,
-    required ValueChanged<int> onSelectClip,
-  }) => ClipStrip(
-    project: project,
-    selectedIndex: selectedIndex,
-    onSelectClip: onSelectClip,
-  );
-
-  Widget _motionInspector(BuildContext context) {
-    final mutedStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
-      color: Theme.of(context).colorScheme.onSurfaceVariant,
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        EditorSectionCard(
-          title: const Text('Opening scroll reveal'),
-          children: [
-            _framingControl(
-              'Reveal duration',
-              project.sheetIntroSeconds,
-              0,
-              2,
-              '${project.sheetIntroSeconds.toStringAsFixed(1)}s',
-              (v) {
-                project.sheetIntroSeconds = v < .1 ? 0 : v;
-                onPreviewUpdated();
-                onChanged();
-              },
-            ),
-            Text(
-              'Set to zero to start with the sheet already in position.',
-              style: mutedStyle,
-            ),
-          ],
-        ),
-        EditorSectionCard(
-          title: const Text('Left-scroll snap'),
-          children: [
-            _framingControl(
-              'Slide speed',
-              project.slideSeconds,
-              .15,
-              .8,
-              '${project.slideSeconds.toStringAsFixed(2)}s',
-              (v) {
-                project.slideSeconds = v;
-                onChanged();
-              },
-            ),
-            Text(
-              'Slide time is included in each clip’s duration.',
-              style: mutedStyle,
-            ),
-            TextButton(
-              onPressed: () {
-                for (final c in project.clips) {
-                  c.duration = 1.56;
-                  c.normalize();
-                }
-                project.slideSeconds = .35;
-                onPreviewUpdated();
-                onChanged();
-              },
-              child: const Text('Use reference pace · 1.56s per card'),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _clipCard(BuildContext context, int index) {
-    final clip = project.clips[index];
-    return EditorSectionCard(
-      key: ValueKey(clip.id),
-      title: const Text('Timing & framing'),
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Duration · '
-                '${clip.duration.toStringAsFixed(clip.isGif ? 2 : 1)}s',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            IconButton(
-              tooltip: 'Move clip earlier',
-              onPressed: index == 0 ? null : () => onMoveClip(index, -1),
-              icon: const Icon(Icons.chevron_left, size: 18),
-            ),
-            IconButton(
-              tooltip: 'Move clip later',
-              onPressed: index == project.clips.length - 1
-                  ? null
-                  : () => onMoveClip(index, 1),
-              icon: const Icon(Icons.chevron_right, size: 18),
-            ),
-          ],
-        ),
-        Slider(
-          value: clip.duration,
-          min: clip.minDuration,
-          max: clip.maxDuration,
-          onChanged: (v) {
-            clip.duration = v;
-            clip.normalize();
-            onChanged();
-          },
-        ),
-        if (clip.isGif)
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Loop GIF'),
-            subtitle: const Text(
-              'Repeat the animation to fill the clip duration',
-            ),
-            value: clip.loopGif,
-            onChanged: (v) {
-              clip.setGifLoop(v);
-              onChanged();
-            },
-          ),
-        if (clip.isTimed && clip.maxTrimStart > .001) ...[
-          Text(
-            'Start at '
-            '${clip.trimStart.toStringAsFixed(clip.isGif ? 2 : 1)}s of '
-            '${clip.sourceDuration.toStringAsFixed(clip.isGif ? 2 : 1)}s',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-          Slider(
-            value: clip.trimStart,
-            max: clip.maxTrimStart,
-            onChanged: (v) {
-              clip.trimStart = v;
-              clip.normalize();
-              onChanged();
-            },
-          ),
-        ],
-        TextFormField(
-          key: ValueKey('caption-${clip.id}'),
-          initialValue: clip.caption,
-          maxLength: 120,
-          decoration: const InputDecoration(
-            labelText: 'Caption (optional)',
-            counterText: '',
-          ),
-          onChanged: (v) {
-            clip.caption = v;
-            onChanged();
-          },
-        ),
-        Column(
-          children: [
-            if (!project.isStreetview)
-              _framingControl(
-                'Card width',
-                clip.cardWidth,
-                .45,
-                1,
-                '${(clip.cardWidth * 328).round()} px',
-                (v) {
-                  clip.cardWidth = v;
-                  onChanged();
-                },
-              ),
-            if (!project.isStreetview)
-              _framingControl(
-                'Card height',
-                clip.cardHeight,
-                .55,
-                1,
-                '${(clip.cardHeight * 250).round()} px',
-                (v) {
-                  clip.cardHeight = v;
-                  onChanged();
-                },
-              ),
-            _framingControl(
-              'Zoom',
-              clip.zoom,
-              1,
-              3,
-              '${clip.zoom.toStringAsFixed(2)}×',
-              (v) {
-                clip.zoom = v;
-                onChanged();
-              },
-            ),
-            _framingControl(
-              'Horizontal crop',
-              clip.panX,
-              -1,
-              1,
-              '${(clip.panX * 100).round()}%',
-              (v) {
-                clip.panX = v;
-                onChanged();
-              },
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _clipTools(BuildContext context) => ExpansionTile(
-    key: ValueKey((project.clips[selectedIndex].id, locationToolRequest)),
+  Widget _streetviewSettings() => EditorDisclosure(
     initiallyExpanded: locationToolRequest > 0,
-    title: const Text('Clip tools'),
-    tilePadding: EdgeInsets.zero,
-    expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+    title: 'Street View settings',
     children: [
-      if (project.isStreetview)
-        StreetviewInspector(
-          onSettings: onSettings,
-          key: ValueKey(project.clips[selectedIndex].id),
-          project: project,
-          clip: project.clips[selectedIndex],
-          store: store,
-          onChanged: onChanged,
-        )
-      else
-        _motionInspector(context),
+      StreetviewInspector(
+        onSettings: onSettings,
+        project: project,
+        clip: project.clips[selectedIndex],
+        store: store,
+        onChanged: onChanged,
+      ),
     ],
   );
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, bounds) {
-        final colors = Theme.of(context).colorScheme;
-        final textTheme = Theme.of(context).textTheme;
-        final compact =
-            bounds.maxHeight < 240 ||
-            MediaQuery.viewInsetsOf(context).bottom > 0;
-        final durationLabel = project.duration.toStringAsFixed(
-          project.isStreetview ? 2 : 1,
-        );
-        return Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: compact && project.clips.isNotEmpty
-                        ? DropdownButton<int>(
-                            value: selectedIndex,
-                            isExpanded: true,
-                            underline: const SizedBox(),
-                            items: [
-                              for (var i = 0; i < project.clips.length; i++)
-                                DropdownMenuItem(
-                                  value: i,
-                                  child: Text(
-                                    '${i + 1}. ${project.clips[i].name}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: textTheme.bodySmall,
-                                  ),
-                                ),
-                            ],
-                            onChanged: (i) {
-                              if (i != null) onSelectClip(i);
+    final duration = project.duration.toStringAsFixed(
+      project.isStreetview ? 2 : 1,
+    );
+    return ClipInspectorLayout(
+      project: project,
+      selectedIndex: selectedIndex,
+      summary: '${project.clips.length} clips · $duration seconds',
+      importing: importing,
+      onAddMedia: onPickMedia,
+      onSelect: onSelectClip,
+      onMove: onMoveClip,
+      child: project.clips.isNotEmpty
+          ? ListView(
+              key: ValueKey((
+                project.clips[selectedIndex].id,
+                locationToolRequest,
+              )),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+              children: [
+                if (project.isStreetview3d &&
+                    project.streetview.locations.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: OrbitLocationPicker(
+                            locations: project.streetview.locations,
+                            selected: project.streetview.locationFor(
+                              project.clips[selectedIndex],
+                            ),
+                            label: 'Clip location',
+                            onChanged: (location) {
+                              location.assign(project.clips[selectedIndex]);
+                              onPreviewUpdated();
+                              onChanged();
                             },
-                          )
-                        : Text(
-                            '${project.clips.length} clips · '
-                            '$durationLabel seconds',
-                            style: textTheme.labelMedium?.copyWith(
-                              color: colors.onSurfaceVariant,
-                            ),
                           ),
-                  ),
-                  if (project.clips.isNotEmpty)
-                    TextButton.icon(
-                      onPressed: importing ? null : onPickMedia,
-                      icon: const Icon(Icons.add, size: 17),
-                      label: Text(importing ? 'Importing…' : 'Add media'),
-                    ),
-                ],
-              ),
-            ),
-            if (project.clips.isNotEmpty) ...[
-              if (!compact)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                  child: buildClipStrip(
-                    context: context,
-                    project: project,
-                    selectedIndex: selectedIndex,
-                    onSelectClip: onSelectClip,
-                  ),
-                ),
-              Expanded(
-                child: ListView(
-                  key: ValueKey('timeline-inspector-$locationToolRequest'),
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-                  children: [
-                    if (project.isStreetview3d &&
-                        project.streetview.locations.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: OrbitLocationPicker(
-                                locations: project.streetview.locations,
-                                selected: project.streetview.locationFor(
-                                  project.clips[selectedIndex],
-                                ),
-                                label: 'Clip location',
-                                onChanged: (location) {
-                                  location.assign(project.clips[selectedIndex]);
-                                  onPreviewUpdated();
-                                  onChanged();
-                                },
-                              ),
-                            ),
-                            IconButton(
-                              onPressed: onEditLocation,
-                              tooltip: 'Edit locations',
-                              icon: const Icon(
-                                Icons.edit_location_alt_outlined,
-                              ),
-                            ),
-                          ],
                         ),
-                      ),
-                    if (project.isStreetview &&
-                        project.clips[selectedIndex].streetview.mapPath == null)
-                      OutlinedButton.icon(
-                        onPressed: onEditLocation,
-                        icon: const Icon(Icons.location_on_outlined),
-                        label: const Text('Set location'),
-                      ),
-                    if (locationToolRequest > 0) _clipTools(context),
-                    _clipCard(context, selectedIndex),
-                    if (locationToolRequest == 0) _clipTools(context),
-                    TextButton.icon(
-                      key: ValueKey('remove-clip-$selectedIndex'),
-                      icon: const Icon(Icons.delete_outline),
-                      label: const Text('Remove clip'),
-                      onPressed: () => onRemoveClip(selectedIndex),
+                        IconButton(
+                          onPressed: onEditLocation,
+                          tooltip: 'Edit locations',
+                          icon: const Icon(Icons.edit_location_alt_outlined),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
+                if (project.isStreetview &&
+                    project.clips[selectedIndex].streetview.mapPath == null)
+                  OutlinedButton.icon(
+                    onPressed: onEditLocation,
+                    icon: const Icon(Icons.location_on_outlined),
+                    label: const Text('Set location'),
+                  ),
+                if (project.isStreetview && locationToolRequest > 0)
+                  _streetviewSettings(),
+                _clipProperties(project.clips[selectedIndex]),
+                if (project.isStreetview && locationToolRequest == 0)
+                  _streetviewSettings(),
+                TextButton.icon(
+                  key: ValueKey('remove-clip-$selectedIndex'),
+                  icon: const Icon(Icons.delete_outline),
+                  label: const Text('Remove clip'),
+                  onPressed: () => onRemoveClip(selectedIndex),
                 ),
-              ),
-            ] else
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.all(24),
-                  children: [
-                    EmptyPlaceholder(
-                      icon: Icons.video_collection_outlined,
-                      title: project.isStreetview3d
-                          ? 'Add clips to a location'
-                          : 'Start with your photos & videos',
-                      description: project.isStreetview3d
-                          ? 'Choose where the clips should appear, then select photos or videos.'
-                          : 'Add media, tap a clip to edit it, '
-                                'then set the pace.',
-                      action: addMediaButton,
-                    ),
-                  ],
+              ],
+            )
+          : ListView(
+              padding: const EdgeInsets.all(24),
+              children: [
+                EmptyPlaceholder(
+                  icon: Icons.video_collection_outlined,
+                  title: project.isStreetview3d
+                      ? 'Add clips to a location'
+                      : 'Start with your photos & videos',
+                  description: project.isStreetview3d
+                      ? 'Choose where the clips should appear, then select photos or videos.'
+                      : 'Add media, tap a clip to edit it, '
+                            'then set the pace.',
                 ),
-              ),
-          ],
-        );
-      },
+              ],
+            ),
     );
   }
 }

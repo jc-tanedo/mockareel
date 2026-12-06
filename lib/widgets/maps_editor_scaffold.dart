@@ -96,19 +96,16 @@ class MapsEditorScaffold extends StatelessWidget {
                 : EditorWorkspace(
                     key: const ValueKey('maps-workspace'),
                     keyboardVisible: keyboard,
-                    previewFraction: .43,
                     previewAction: previewAction,
                     previewBuilder: previewBuilder,
+                    inspectorTabs: EditorNavigation(
+                      selected: section,
+                      onSelected: onSectionSelected,
+                    ),
                     inspector: KeyedSubtree(
                       key: ValueKey(section),
                       child: inspector,
                     ),
-                  ),
-            bottomNavigationBar: keyboard
-                ? null
-                : EditorNavigation(
-                    selected: section,
-                    onSelected: onSectionSelected,
                   ),
           ),
           if (exporting)

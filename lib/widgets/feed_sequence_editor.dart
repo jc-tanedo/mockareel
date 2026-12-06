@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../model/feed.dart';
 import '../model/project.dart';
 import 'editor_section_card.dart';
+import 'editor_number_field.dart';
 import 'home_apps_editor.dart';
 
 class FeedSequenceEditor extends StatelessWidget {
@@ -48,20 +49,20 @@ class FeedSequenceEditor extends StatelessWidget {
     ),
   );
 
-  Widget _slider(
+  Widget _time(
     String label,
     double value,
     double lo,
     double hi,
     ValueChanged<double> change, {
     int precision = 1,
-  }) => EditorSlider(
+  }) => EditorNumberField(
     label: label,
-    valueLabel:
-        '${value.toStringAsFixed(precision)}${label == 'Zoom' ? '×' : 's'}',
+    unit: 's',
+    digits: precision,
     value: value.clamp(lo, hi),
     min: lo,
-    max: hi > lo ? hi : lo + .001,
+    max: hi,
     onChanged: (v) {
       change(v);
       onChanged();
@@ -91,7 +92,6 @@ class FeedSequenceEditor extends StatelessWidget {
                 onChanged();
               },
             ),
-            const SizedBox(height: 18),
             if (feed.opening == 'search') ...[
               _field(
                 'Search query',
@@ -100,20 +100,24 @@ class FeedSequenceEditor extends StatelessWidget {
                 max: 100,
               ),
               Text('Leave empty to start directly in the feed.', style: muted),
-              const SizedBox(height: 16),
-              _slider(
-                'Typing',
-                feed.typingSeconds,
-                .5,
-                6,
-                (v) => feed.typingSeconds = v,
-              ),
-              _slider(
-                'Loading',
-                feed.loadingSeconds,
-                .2,
-                3,
-                (v) => feed.loadingSeconds = v,
+              EditorDisclosure(
+                title: 'Search timing',
+                children: [
+                  _time(
+                    'Typing',
+                    feed.typingSeconds,
+                    .5,
+                    6,
+                    (v) => feed.typingSeconds = v,
+                  ),
+                  _time(
+                    'Loading',
+                    feed.loadingSeconds,
+                    .2,
+                    3,
+                    (v) => feed.loadingSeconds = v,
+                  ),
+                ],
               ),
             ],
             if (feed.opening == 'home')
@@ -129,12 +133,13 @@ class FeedSequenceEditor extends StatelessWidget {
         EditorSectionCard(
           title: const Text('Feed transitions'),
           children: [
-            _slider(
+            _time(
               'Swipe duration',
               project.slideSeconds,
               .15,
               .8,
               (v) => project.slideSeconds = v,
+              precision: 2,
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -151,10 +156,8 @@ class FeedSequenceEditor extends StatelessWidget {
           ],
         ),
         if (feed.opening == 'home' || feed.closeToHome)
-          ExpansionTile(
-            title: const Text('Home screen & status bar'),
-            childrenPadding: const EdgeInsets.all(16),
-            expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+          EditorDisclosure(
+            title: 'Home screen & status bar',
             children: [
               const SizedBox(height: 12),
               DropdownButtonFormField<HomeOs>(
@@ -308,7 +311,7 @@ class FeedSequenceEditor extends StatelessWidget {
                   (v) => feed.widgetText = v,
                   max: 80,
                 ),
-              _slider(
+              _time(
                 'Home screen hold',
                 feed.homeSeconds,
                 .5,
