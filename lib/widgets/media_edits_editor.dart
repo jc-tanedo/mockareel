@@ -135,10 +135,9 @@ class _MediaEditsEditorState extends State<MediaEditsEditor> {
             height: 260,
             decoration: BoxDecoration(
               color: colors.surfaceContainerLowest,
-              borderRadius: BorderRadius.circular(12),
               border: Border.all(color: colors.outlineVariant),
             ),
-            clipBehavior: Clip.antiAlias,
+            clipBehavior: Clip.hardEdge,
             child: FutureBuilder<Size>(
               future: _size,
               builder: (context, snapshot) {

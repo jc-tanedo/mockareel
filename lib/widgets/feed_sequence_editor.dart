@@ -74,7 +74,7 @@ class FeedSequenceEditor extends StatelessWidget {
     final muted = _mutedStyle(context);
     return ListView(
       key: const ValueKey('feed-scene-controls'),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(8),
       children: [
         EditorSectionCard(
           title: const Text('Opening scene'),

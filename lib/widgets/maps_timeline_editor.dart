@@ -92,7 +92,7 @@ class MapsTimelineEditor extends StatelessWidget {
                 project.clips[selectedIndex].id,
                 locationToolRequest,
               )),
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+              padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
               children: [
                 if (project.isStreetview3d &&
                     project.streetview.locations.isNotEmpty)

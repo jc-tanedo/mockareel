@@ -217,48 +217,67 @@ class LibrarySkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return SkeletonShimmer(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final cols = constraints.maxWidth >= 700 ? 4 : 2;
-            return GridView.builder(
-              physics: const NeverScrollableScrollPhysics(),
-              shrinkWrap: true,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: cols,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 16,
-                childAspectRatio: 0.63,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final cols = constraints.maxWidth >= 1100
+              ? 5
+              : constraints.maxWidth >= 840
+              ? 4
+              : constraints.maxWidth >= 560
+              ? 3
+              : 2;
+          return GridView.builder(
+            padding: EdgeInsets.zero,
+            physics: const NeverScrollableScrollPhysics(),
+            shrinkWrap: true,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: cols,
+              crossAxisSpacing: 1,
+              mainAxisSpacing: 1,
+              childAspectRatio: 0.66,
+            ),
+            itemCount: cols * 2,
+            itemBuilder: (_, __) => Container(
+              decoration: BoxDecoration(
+                color: colors.surfaceContainerLow,
+                border: Border.all(color: colors.outlineVariant),
               ),
-              itemCount: cols * 2,
-              itemBuilder: (_, __) => Column(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
+                  const Expanded(
                     child: SkeletonBox(
                       width: double.infinity,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.zero,
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  SkeletonBox(
-                    width: 110,
-                    height: 14,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  const SizedBox(height: 4),
-                  SkeletonBox(
-                    width: 70,
-                    height: 11,
-                    borderRadius: BorderRadius.circular(3),
+                  Divider(height: 1, color: colors.outlineVariant),
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(6, 5, 6, 6),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SkeletonBox(
+                          width: 108,
+                          height: 12,
+                          borderRadius: BorderRadius.zero,
+                        ),
+                        SizedBox(height: 5),
+                        SkeletonBox(
+                          width: 64,
+                          height: 10,
+                          borderRadius: BorderRadius.zero,
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
-            );
-          },
-        ),
+            ),
+          );
+        },
       ),
     );
   }

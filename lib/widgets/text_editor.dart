@@ -61,19 +61,19 @@ class _TextEditorState extends State<TextEditor> {
                 Row(
                   children: [
                     Container(
-                      width: 36,
-                      height: 36,
+                      width: 34,
+                      height: 34,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: colors.secondaryContainer,
-                        borderRadius: BorderRadius.circular(10),
+                        color: colors.surfaceContainerLowest,
+                        border: Border.all(color: colors.outlineVariant),
                       ),
                       child: Text(
                         'Aa',
                         style: TextStyle(
-                          fontSize: 18,
+                          fontSize: 16,
                           fontWeight: FontWeight.bold,
-                          color: colors.onSecondaryContainer,
+                          color: colors.primary,
                         ),
                       ),
                     ),
@@ -147,13 +147,9 @@ class _TextEditorState extends State<TextEditor> {
                 aspectRatio: 9 / 16,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                      color: colors.outlineVariant.withValues(alpha: 0.45),
-                    ),
+                    border: Border.all(color: colors.outlineVariant),
                   ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(18),
+                  child: ClipRect(
                     child: FittedBox(
                       child: SizedBox(
                         width: 360,

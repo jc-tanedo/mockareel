@@ -26,16 +26,13 @@ class EmptyPlaceholder extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 76,
-              height: 76,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
-                color: colors.primaryContainer.withValues(alpha: 0.35),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(
-                  color: colors.primary.withValues(alpha: 0.25),
-                ),
+                color: colors.surfaceContainerLowest,
+                border: Border.all(color: colors.outlineVariant),
               ),
-              child: Icon(icon, color: colors.primary, size: 36),
+              child: Icon(icon, color: colors.primary, size: 20),
             ),
             const SizedBox(height: 18),
             Text(
