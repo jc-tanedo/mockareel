@@ -307,10 +307,26 @@ void main() {
     expect(find.text('Card width'), findsNothing);
     final framing = find.text('Framing');
     await tester.ensureVisible(framing);
+    final disclosure = find.ancestor(
+      of: framing,
+      matching: find.byType(ExpansionTile),
+    );
+    final arrow = find.descendant(
+      of: disclosure,
+      matching: find.byIcon(Icons.arrow_right),
+    );
+    expect(tester.getCenter(arrow).dx, lessThan(tester.getTopLeft(framing).dx));
     await tester.tap(framing);
     await tester.pumpAndSettle();
     final width = find.byTooltip('Edit Card width');
     await tester.ensureVisible(width);
+    final zoom = find.byTooltip('Edit Zoom');
+    expect(tester.getTopLeft(width).dx, tester.getTopLeft(zoom).dx);
+    expect(
+      tester.getTopLeft(width).dx,
+      closeTo(tester.getTopLeft(find.byTooltip('Edit Duration')).dx, 1),
+    );
+    expect(tester.getTopRight(width).dx, lessThan(330));
     await tester.tap(width);
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -322,6 +338,38 @@ void main() {
     await tester.pump(const Duration(milliseconds: 800));
     expect((await store.restore()).clips.single.cardWidth, .75);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Street View timeline includes the opening map before its clip', (
+    tester,
+  ) async {
+    final project = ReelProject(
+      template: 'streetview',
+      clips: [
+        ReelClip(
+          id: 'a',
+          path: 'a.jpg',
+          name: 'Cafe clip',
+          isVideo: false,
+          duration: 3,
+        ),
+      ],
+    );
+    project.streetview.openingMapSeconds = 2;
+    project.streetview.endOnMap = false;
+    await store.save(project);
+    await open(tester);
+    final ruler = tester.getRect(find.bySemanticsLabel('Timeline ruler'));
+    final clip = tester.getRect(find.byTooltip('Cafe clip'));
+    expect(clip.left, closeTo(ruler.left + ruler.width * .4, 1));
+    expect(ruler.bottom, lessThan(tester.getTopLeft(find.text('Clips')).dy));
+    await tester.tapAt(Offset(ruler.left + ruler.width * .2, ruler.center.dy));
+    await tester.pumpAndSettle();
+    final canvas = find.descendant(
+      of: find.byType(TimelinePreview),
+      matching: find.byType(ReelCanvas),
+    );
+    expect(tester.widget<ReelCanvas>(canvas).position, closeTo(1, .02));
   });
 
   testWidgets('caption uses a compact square field with a visible focus edge', (

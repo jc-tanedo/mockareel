@@ -30,6 +30,7 @@ import '../widgets/maps_key_dialog.dart';
 import '../widgets/offscreen_capture_stage.dart';
 import '../widgets/place_form_controllers.dart';
 import '../widgets/reel_preview.dart';
+import '../widgets/editor_timeline.dart';
 import 'exported_video_page.dart';
 import 'maps_editor_actions.dart';
 
@@ -564,6 +565,7 @@ class _MapsEditorPageState extends State<MapsEditorPage>
 
   @override
   void dispose() {
+    _playhead.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _session.dispose();
     _exportRunner.detach();
@@ -629,6 +631,27 @@ class _MapsEditorPageState extends State<MapsEditorPage>
           onPreviewUpdated: _updatePreview,
         );
     return MapsEditorScaffold(
+      timeline: _project.clips.isEmpty
+          ? null
+          : EditorTimeline(
+              project: _project,
+              playhead: _playhead,
+              selectedIndex: _selected,
+              onSelect: (index) {
+                _selectClip(index);
+                if (_section != EditorSection.clips) {
+                  _selectSection(EditorSection.clips);
+                }
+              },
+              onMove: _importing
+                  ? null
+                  : (index, delta) {
+                      _move(index, delta);
+                      if (_section != EditorSection.clips) {
+                        _selectSection(EditorSection.clips);
+                      }
+                    },
+            ),
       inspector: _section == EditorSection.scene
           ? Column(
               children: [
@@ -667,7 +690,7 @@ class _MapsEditorPageState extends State<MapsEditorPage>
       onSave: _save,
       onMenuSelected: _onMenuSelected,
       onSectionSelected: _selectSection,
-      previewBuilder: (height) => _preview(maxHeight: height),
+      previewBuilder: _preview,
       captureStage: OffscreenCaptureStage(
         captureKey: _captureKey,
         child: _captureCanvas(),
@@ -745,11 +768,18 @@ class _MapsEditorPageState extends State<MapsEditorPage>
     );
   }
 
-  Widget _preview({double maxHeight = 420}) => _exportRunner.running
+  final _playhead = PreviewPlayhead();
+
+  Widget _preview(
+    double maxHeight, {
+    required List<Widget> actions,
+    required bool showScrubber,
+  }) => _exportRunner.running
       ? SizedBox(height: maxHeight)
       : TimelinePreview(
           key: ValueKey(_previewRevision),
           project: _project,
+          playhead: _playhead,
           selected: _selected,
           initialPosition:
               _previewRevision == _wallPreviewRevision &&
@@ -759,6 +789,8 @@ class _MapsEditorPageState extends State<MapsEditorPage>
               : null,
           startAtBeginning: _project.isStreetview && _selected == 0,
           maxHeight: maxHeight,
+          editorActions: actions,
+          showScrubber: showScrubber,
         );
 
   void _selectSection(EditorSection section) {

@@ -51,7 +51,7 @@ class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
   ];
 
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+  Size get preferredSize => const Size.fromHeight(kMinInteractiveDimension);
 
   @override
   Widget build(BuildContext context) {
@@ -59,6 +59,8 @@ class EditorAppBar extends StatelessWidget implements PreferredSizeWidget {
     final textTheme = Theme.of(context).textTheme;
 
     return AppBar(
+      toolbarHeight: preferredSize.height,
+      leadingWidth: kMinInteractiveDimension,
       titleSpacing: 0,
       leading: IconButton(
         tooltip: 'Back to projects',

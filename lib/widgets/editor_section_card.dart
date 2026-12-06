@@ -85,7 +85,7 @@ class EditorControlGroup extends StatelessWidget {
 }
 
 /// Secondary inspector properties grouped under a descriptive header.
-class EditorDisclosure extends StatelessWidget {
+class EditorDisclosure extends StatefulWidget {
   final String title;
   final List<Widget> children;
   final bool initiallyExpanded;
@@ -98,18 +98,55 @@ class EditorDisclosure extends StatelessWidget {
   });
 
   @override
+  State<EditorDisclosure> createState() => _EditorDisclosureState();
+}
+
+class _EditorDisclosureState extends State<EditorDisclosure> {
+  final _expansion = ExpansibleController();
+
+  @override
+  void dispose() {
+    _expansion.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final border = _sectionDivider(context);
-    return ExpansionTile(
-      title: Text(title, style: Theme.of(context).textTheme.labelLarge),
-      tilePadding: EdgeInsets.zero,
-      childrenPadding: const EdgeInsets.only(bottom: 8),
-      minTileHeight: 48,
-      shape: border,
-      collapsedShape: border,
-      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-      initiallyExpanded: initiallyExpanded,
-      children: children,
+    return ListTileTheme.merge(
+      minLeadingWidth: 18,
+      horizontalTitleGap: 6,
+      child: ExpansionTile(
+        controller: _expansion,
+        title: Text(widget.title, style: theme.textTheme.labelLarge),
+        leading: ListenableBuilder(
+          listenable: _expansion,
+          builder: (context, child) => AnimatedRotation(
+            duration: const Duration(milliseconds: 150),
+            turns: _expansion.isExpanded ? .25 : 0,
+            child: child,
+          ),
+          child: const Icon(Icons.arrow_right, size: 18),
+        ),
+        tilePadding: const EdgeInsetsDirectional.only(start: 6, end: 8),
+        // Keep indented properties on the same value column as their peers.
+        childrenPadding: const EdgeInsetsDirectional.only(
+          start: 30,
+          end: 20,
+          bottom: 6,
+        ),
+        controlAffinity: ListTileControlAffinity.leading,
+        minTileHeight: 44,
+        backgroundColor: colors.surfaceContainerLow,
+        collapsedBackgroundColor: colors.surfaceContainerLow,
+        shape: border,
+        collapsedShape: border,
+        expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+        initiallyExpanded: widget.initiallyExpanded,
+        children: widget.children,
+      ),
     );
   }
 }

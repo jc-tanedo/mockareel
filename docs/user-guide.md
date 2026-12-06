@@ -8,9 +8,9 @@ The app opens to a grid of saved projects with previews of their output. **New p
 
 ## Editor workspace
 
-New projects open in **Clips**. Returning projects open on the last tab you used. On phones, expand the preview for a closer look. On wider screens, the preview and inspector sit side by side. The preview gives way to the keyboard when you type.
+New projects open in **Clips**. Returning projects open on the last tab you used. On phones, the **Timeline** sits between the preview and inspector. On wider screens it spans both panels underneath. Use **Expand preview** beside the playback controls for a closer look, then **Show editing controls** to return. The playback bar provides a scrubber when the timeline is hidden. The preview and timeline give way to the keyboard when you type.
 
-Tap a thumbnail to show its properties. Drag its handle to reorder, or select it and use **Clip order → Move earlier** or **Move later**. Drag the playback bar to seek through the reel. Tap a numeric field to type an exact value, or drag it left or right to adjust it. Focused values also respond to the left and right arrow keys.
+Tap a clip in the timeline to show its name and properties in the inspector. Drag its handle to reorder, or select it and use **Clip order → Move earlier** or **Move later**. Tap or drag on the time ruler to seek. When the ruler has focus, the left and right arrow keys move one frame at a time. The timecode shows the playhead time, frame number, and export frame rate. For longer reels, swipe the media track sideways to see later clips. Tap a numeric field to type an exact value, or drag it left or right to adjust it. Focused values also respond to the left and right arrow keys.
 
 ## TikTok FYP scroll
 
@@ -45,7 +45,7 @@ Create a simulated Street View journey from ordinary photos, videos and supporte
 
 The template follows the supplied screen recording: a map header (or optional photo), a white place sheet with editable details and teal action chips, and a horizontal gallery of rounded cards that scrolls left, snaps a card fully into view, then holds. Tabs, a place-specific footer button and hours stay fixed beneath the gallery. Movable text layers and decorative story controls can be added. The editor uses the selected app color theme and a thumbnail timeline with a selected-clip inspector.
 
-- **Clips** holds the clip strip, duration and caption. Expand **Timing** for trim or GIF looping and **Framing** for card size, zoom and crop. Long-press a thumbnail for its filename.
+- **Clips** shows the selected clip's duration and caption. Expand **Timing** for trim or GIF looping and **Framing** for card size, zoom and crop.
 - **Scene** holds the place details and header. Choose a map or photo header to see its options. Expand **Motion** to set the opening reveal and slide speed. **More place details**, **Look**, **Place buttons**, and **Featured review** reveal additional settings. Use **Text overlays** to add and position text layers.
 - **Audio** holds clip volume and optional background music. **Timing & loop** appears after you add a track and includes trim, looping and fade-out.
 - **Export → Export video** renders the MP4. If a map capture is missing, the export sheet links to its setup. **More formats** holds transparent template and full snapshot PNG options.

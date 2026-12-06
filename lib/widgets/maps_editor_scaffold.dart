@@ -4,11 +4,13 @@ import '../model/project.dart';
 import 'creation_steps.dart';
 import 'editor_app_bar.dart';
 import 'editor_export_overlay.dart';
+import 'editor_timeline.dart';
 import 'editor_workspace.dart';
 
 class MapsEditorScaffold extends StatelessWidget {
   final Widget inspector;
   final Widget? previewAction;
+  final EditorTimeline? timeline;
   final EditorSection section;
   final bool saveFailed;
   final VoidCallback onExport;
@@ -26,7 +28,7 @@ class MapsEditorScaffold extends StatelessWidget {
   final VoidCallback onSave;
   final ValueChanged<String> onMenuSelected;
   final ValueChanged<EditorSection> onSectionSelected;
-  final Widget Function(double height) previewBuilder;
+  final EditorPreviewBuilder previewBuilder;
   final Widget captureStage;
   final Widget exportPreview;
 
@@ -34,6 +36,7 @@ class MapsEditorScaffold extends StatelessWidget {
     super.key,
     required this.inspector,
     this.previewAction,
+    this.timeline,
     required this.section,
     required this.saveFailed,
     required this.onExport,
@@ -97,6 +100,7 @@ class MapsEditorScaffold extends StatelessWidget {
                     key: const ValueKey('maps-workspace'),
                     keyboardVisible: keyboard,
                     previewAction: previewAction,
+                    timeline: timeline,
                     previewBuilder: previewBuilder,
                     inspectorTabs: EditorNavigation(
                       selected: section,

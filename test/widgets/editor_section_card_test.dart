@@ -27,7 +27,8 @@ void main() {
         home: Scaffold(
           body: StatefulBuilder(
             builder: (context, update) => EditorWorkspace(
-              previewBuilder: (_) => const SizedBox(),
+              previewBuilder: (_, {required actions, required showScrubber}) =>
+                  const SizedBox(),
               inspector: SingleChildScrollView(
                 padding: const EdgeInsets.all(16),
                 child: StreetviewInspector(
