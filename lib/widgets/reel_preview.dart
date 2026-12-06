@@ -12,7 +12,6 @@ import 'm3_wavy_progress.dart';
 import 'music_playback.dart';
 import 'place_overlay.dart';
 import 'streetview_canvas.dart';
-import 'wavy_slider_track.dart';
 export 'place_overlay.dart';
 
 class TimelinePreview extends StatefulWidget {
@@ -170,13 +169,13 @@ class _TimelinePreviewState extends State<TimelinePreview>
               aspectRatio: 9 / 16,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(6),
                   border: Border.all(
                     color: colors.outlineVariant.withValues(alpha: 0.45),
                   ),
                 ),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(6),
                   child: ReelCanvas(
                     project: p,
                     position: _position,
@@ -187,74 +186,84 @@ class _TimelinePreviewState extends State<TimelinePreview>
             ),
           ),
         ),
-        Row(
-          children: [
-            IconButton(
-              tooltip: 'Restart preview',
-              visualDensity: VisualDensity.compact,
-              color: colors.onSurfaceVariant,
-              onPressed: p.clips.isEmpty
-                  ? null
-                  : () {
-                      if (_playing) {
-                        _base = 0;
-                        _ticker.stop();
-                        _ticker.start();
-                        setState(() => _position = 0);
-                      } else {
-                        setState(() => _position = 0);
-                      }
-                    },
-              icon: const Icon(Icons.replay, size: 18),
-            ),
-            IconButton(
-              tooltip: _playing ? 'Pause preview' : 'Play preview',
-              color: colors.primary,
-              onPressed: p.clips.isEmpty
-                  ? null
-                  : () {
-                      if (_playing) {
-                        _userPaused = true;
-                        _pause();
-                      } else {
-                        _userPaused = false;
-                        _play();
-                      }
-                    },
-              icon: Icon(
-                _playing ? Icons.pause_circle_filled : Icons.play_circle_fill,
+        Container(
+          margin: const EdgeInsets.only(top: 4),
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerLow,
+            border: Border(top: BorderSide(color: colors.outlineVariant)),
+          ),
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: 'Restart preview',
+                color: colors.onSurfaceVariant,
+                onPressed: p.clips.isEmpty
+                    ? null
+                    : () {
+                        if (_playing) {
+                          _base = 0;
+                          _ticker.stop();
+                          _ticker.start();
+                          setState(() => _position = 0);
+                        } else {
+                          setState(() => _position = 0);
+                        }
+                      },
+                icon: const Icon(Icons.replay, size: 18),
               ),
-            ),
-            Expanded(
-              child: SliderTheme(
-                data: theme.sliderTheme.copyWith(
-                  trackShape: WavySliderTrackShape(
-                    phase: _playing ? (_position * 3.5 * pi) : 0.0,
+              IconButton(
+                tooltip: _playing ? 'Pause preview' : 'Play preview',
+                color: colors.primary,
+                onPressed: p.clips.isEmpty
+                    ? null
+                    : () {
+                        if (_playing) {
+                          _userPaused = true;
+                          _pause();
+                        } else {
+                          _userPaused = false;
+                          _play();
+                        }
+                      },
+                icon: Icon(
+                  _playing ? Icons.pause_circle_filled : Icons.play_circle_fill,
+                  size: 22,
+                ),
+              ),
+              Expanded(
+                child: Semantics(
+                  label: 'Preview position',
+                  container: true,
+                  child: Slider(
+                    value: min(_position, _duration),
+                    max: max(.01, _duration),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    semanticFormatterCallback: (value) =>
+                        '${value.toStringAsFixed(1)} seconds',
+                    onChangeStart: (_) {
+                      _userPaused = true;
+                      _pause();
+                    },
+                    onChanged: p.clips.isEmpty
+                        ? null
+                        : (v) => setState(() => _position = v),
                   ),
                 ),
-                child: Slider(
-                  value: min(_position, _duration),
-                  max: max(.01, _duration),
-                  onChangeStart: (_) {
-                    _userPaused = true;
-                    _pause();
-                  },
-                  onChanged: p.clips.isEmpty
-                      ? null
-                      : (v) => setState(() => _position = v),
+              ),
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 8),
+                child: Text(
+                  '${_position.toStringAsFixed(p.isStreetview ? 2 : 1)} / '
+                  '${_duration.toStringAsFixed(p.isStreetview ? 2 : 1)}s',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontSize: 11,
+                    color: colors.onSurfaceVariant,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
-            ),
-            Text(
-              '${_position.toStringAsFixed(p.isStreetview ? 2 : 1)} / '
-              '${_duration.toStringAsFixed(p.isStreetview ? 2 : 1)}s',
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontSize: 11,
-                color: colors.onSurfaceVariant,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     );

@@ -9,6 +9,7 @@ import 'package:mockareel/features/streetview_3d/data/open_orbit_map.dart';
 import 'package:mockareel/features/streetview_3d/model/orbit_scene.dart';
 import 'package:mockareel/features/streetview_3d/model/orbit_wall_placement.dart';
 import 'package:mockareel/features/streetview_3d/presentation/orbit_location_picker.dart';
+import 'package:mockareel/features/streetview_3d/presentation/orbit_map.dart';
 import 'package:mockareel/model/maps_web_result.dart';
 import 'package:mockareel/model/project.dart';
 import 'package:mockareel/pages/maps_editor_page.dart';
@@ -199,6 +200,14 @@ void main() {
       }
       expect(kyotoAttempts, 2);
       expect(find.text('3D geometry saved'), findsOneWidget);
+      expect(find.byType(OrbitMap), findsNothing);
+      final preview = find.text('Location preview');
+      await tester.ensureVisible(preview);
+      await tester.pump();
+      await tester.tap(preview);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(OrbitMap), findsOneWidget);
       await tester.pump(const Duration(seconds: 1));
       expect(picks, 0);
       expect(project.clips, isEmpty);

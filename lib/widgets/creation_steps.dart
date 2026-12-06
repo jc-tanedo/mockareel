@@ -28,19 +28,56 @@ class EditorNavigation extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => NavigationBar(
-    selectedIndex: selected.index,
-    onDestinationSelected: (index) => onSelected(EditorSection.values[index]),
-    destinations: const [
-      NavigationDestination(
-        icon: Icon(Icons.video_library_outlined),
-        label: 'Clips',
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Material(
+      color: colors.surfaceContainerLow,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: colors.outlineVariant)),
+        ),
+        child: Row(
+          children: [
+            for (final section in EditorSection.values)
+              Expanded(
+                child: Semantics(
+                  selected: selected == section,
+                  child: InkWell(
+                    onTap: () => onSelected(section),
+                    child: Container(
+                      alignment: Alignment.center,
+                      constraints: const BoxConstraints(minHeight: 48),
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      decoration: BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(
+                            color: selected == section
+                                ? colors.primary
+                                : Colors.transparent,
+                            width: 2,
+                          ),
+                        ),
+                      ),
+                      child: Text(
+                        switch (section) {
+                          EditorSection.clips => 'Clips',
+                          EditorSection.scene => 'Scene',
+                          EditorSection.audio => 'Audio',
+                        },
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: selected == section
+                              ? colors.primary
+                              : colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
-      NavigationDestination(icon: Icon(Icons.layers_outlined), label: 'Scene'),
-      NavigationDestination(
-        icon: Icon(Icons.music_note_outlined),
-        label: 'Audio',
-      ),
-    ],
-  );
+    );
+  }
 }

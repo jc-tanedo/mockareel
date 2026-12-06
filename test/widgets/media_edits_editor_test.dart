@@ -122,8 +122,16 @@ void main() {
         await tester.tap(find.text('Lens effect'));
         await tester.pump();
         expect(clip.edits.fisheye, true);
-        tester.widget<Slider>(find.byType(Slider).first).onChanged!(.7);
-        await tester.pump();
+        final strength = find.byTooltip('Edit Fisheye strength');
+        await tester.ensureVisible(strength);
+        await tester.tap(strength);
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.enterText(
+          find.widgetWithText(TextFormField, 'Fisheye strength'),
+          '70',
+        );
+        await tester.tap(find.text('Apply'));
+        await tester.pump(const Duration(milliseconds: 300));
         expect(clip.edits.strength, .7);
         await tester.tap(find.byType(DropdownButtonFormField<String>));
         await tester.pump(const Duration(milliseconds: 300));

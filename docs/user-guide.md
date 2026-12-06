@@ -6,11 +6,15 @@
 
 The app opens to a grid of saved projects with previews of their output. **New project** opens the template gallery: choose **Maps place story**, **TikTok FYP scroll**, or **[Streetview journey](streetview.md)**. The library labels their project types **Maps Story**, **FYP Scroll**, and **Street View**. The editor’s back arrow returns to the library and saves your changes. Import portable backups with the file icon in the library. Existing Maps projects remain available after upgrading.
 
+## Editor workspace
+
+New projects open in **Clips**. Returning projects open on the last tab you used. On phones, expand the preview for a closer look. On wider screens, the preview and inspector sit side by side. The preview gives way to the keyboard when you type.
+
+Tap a thumbnail to show its properties. Drag its handle to reorder, or select it and use **Clip order → Move earlier** or **Move later**. Drag the playback bar to seek through the reel. Tap a numeric field to type an exact value, or drag it left or right to adjust it. Focused values also respond to the left and right arrow keys.
+
 ## TikTok FYP scroll
 
-The editor opens in **Clips** for a new project and remembers where you left off.
-
-- **Clips** is where you add, reorder, trim and frame posts. Expand **Post identity**, **Caption** or **Post stats** to customize the selected post. Use **Remove post** to remove it and **Undo** to restore it.
+- **Clips** is where you add and reorder posts. Duration is always visible for the selected post. Expand **Timing** for trim or GIF looping, **Framing** for crop and zoom, or **Post identity**, **Caption**, and **Post stats** for post details. Use **Remove post** to remove it and **Undo** to restore it.
 - **Scene** controls the opening, swipe timing and ending. A blank search skips the search scene. **Home screen & status bar** appears when the opening or ending uses the home screen.
 - **Audio** controls background music and original video audio. Select a track to unlock start offset, loop and fade-out.
 - **Export → Export video** renders a 1080 × 1920 MP4 at 60 fps. The export monitor shows progress and a scene preview while Android encodes the reel. Save or share the video when it finishes.
@@ -35,16 +39,14 @@ Autosave and `.mockareel` backups include all per-post fields, avatars, home med
 
 ## Streetview journey
 
-Create a simulated Street View journey from ordinary photos, videos and supported GIFs. Each media item keeps its own location, captured map, overlays, camera motion and transition. Start on a Maps screen, then use directional arrow movement or return through Maps between items. Settings are grouped into visible cards; **Camera motion**, **Street View overlays**, and **Journey timing and ending** are separate sections. See the [Streetview guide](streetview.md) for timing, lens effects and photo blur controls.
+Create a simulated Street View journey from ordinary photos, videos and supported GIFs. Each media item keeps its own location, captured map, overlays, camera motion and transition. Start on a Maps screen, then use directional arrow movement or return through Maps between items. Expand **Street View settings** in **Clips** to edit the selected clip. Open **Journey timing and ending** in **Scene** to edit the reel. See the [Streetview guide](streetview.md) for timing, lens effects and photo blur controls.
 
 ## Maps place story
 
 The template follows the supplied screen recording: a map header (or optional photo), a white place sheet with editable details and teal action chips, and a horizontal gallery of rounded cards that scrolls left, snaps a card fully into view, then holds. Tabs, a place-specific footer button and hours stay fixed beneath the gallery. Movable text layers and decorative story controls can be added. The editor uses the selected app color theme and a thumbnail timeline with a selected-clip inspector.
 
-The editor has **Clips**, **Scene**, and **Audio** sections. Expand the preview on a phone for a closer view. On wider screens, the preview and controls sit side by side. The preview makes room for the keyboard while you type.
-
-- **Clips** holds the clip strip, trim, duration, reorder, caption and framing. Expand **Clip tools** for motion settings. Long-press a thumbnail for its filename.
-- **Scene** holds the place details and header. Choose a map or photo header to see its options. **More place details**, **Look**, **Place buttons**, and **Featured review** reveal additional settings. Use **Text overlays** to add and position text layers.
+- **Clips** holds the clip strip, duration and caption. Expand **Timing** for trim or GIF looping and **Framing** for card size, zoom and crop. Long-press a thumbnail for its filename.
+- **Scene** holds the place details and header. Choose a map or photo header to see its options. Expand **Motion** to set the opening reveal and slide speed. **More place details**, **Look**, **Place buttons**, and **Featured review** reveal additional settings. Use **Text overlays** to add and position text layers.
 - **Audio** holds clip volume and optional background music. **Timing & loop** appears after you add a track and includes trim, looping and fade-out.
 - **Export → Export video** renders the MP4. If a map capture is missing, the export sheet links to its setup. **More formats** holds transparent template and full snapshot PNG options.
 - **More project options** holds rename, portable backup, and **Advanced · Google Maps**. Changes save automatically. If saving fails, tap **Retry**.
@@ -53,7 +55,7 @@ Projects autosave, including when leaving the app. The library opens and creates
 
 During feed and Streetview exports, identical static holds share their prepared images. Loading animations, M3 ink ripples, container transforms and swipes retain their full 60 fps samples; output remains 1080×1920. The amount of time saved depends on the scene durations and the device encoder.
 
-GIFs animate in preview and export. In **Clips**, choose duration, start offset and **Loop GIF**. Looping is on by default to fill the clip; turn it off to select a single source segment. Existing GIF photos are detected automatically, even with a misleading filename extension. Originals, timing and loop choices remain in project storage and backups. [GIF timing and caching](gifs.md).
+GIFs animate in preview and export. In **Clips**, set duration and open **Timing** for start offset and **Loop GIF**. Looping is on by default to fill the clip. Turn it off to select a single source segment. Existing GIF photos are detected automatically, even with a misleading filename extension. Originals, timing and loop choices remain in project storage and backups. [GIF timing and caching](gifs.md).
 
 The Maps and FYP live previews preload the next card and hold outgoing media on its last frame during a slide. By default, preview playback loops. Pause and scrub to inspect a transition, or use Restart to return to the beginning.
 

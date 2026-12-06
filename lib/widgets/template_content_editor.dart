@@ -1,4 +1,5 @@
 import 'editor_section_card.dart';
+import 'editor_number_field.dart';
 import 'package:flutter/material.dart';
 import '../model/project.dart';
 
@@ -87,26 +88,17 @@ class TemplateContentEditor extends StatelessWidget {
                   ],
                 ),
                 if (useApiHeaders)
-                  Row(
-                    children: [
-                      const Text('Map zoom'),
-                      Expanded(
-                        child: Slider(
-                          min: 8,
-                          max: 20,
-                          divisions: 12,
-                          value: project.mapZoom.clamp(8, 20).toDouble(),
-                          label: '${project.mapZoom}',
-                          onChanged: loading
-                              ? null
-                              : (v) {
-                                  project.mapZoom = v.round();
-                                  onChanged();
-                                },
-                        ),
-                      ),
-                      Text('${project.mapZoom}'),
-                    ],
+                  EditorNumberField(
+                    label: 'Map zoom',
+                    min: 8,
+                    max: 20,
+                    digits: 0,
+                    value: project.mapZoom.clamp(8, 20).toDouble(),
+                    enabled: !loading,
+                    onChanged: (value) {
+                      project.mapZoom = value.round();
+                      onChanged();
+                    },
                   ),
                 Text(
                   useApiHeaders

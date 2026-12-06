@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../model/project.dart';
+import 'editor_number_field.dart';
 import 'editor_section_card.dart';
 import 'output_theme_picker.dart';
 import 'place_actions_editor.dart';
@@ -105,16 +106,54 @@ class MapsPlaceEditor extends StatelessWidget {
       if (prioritizeHeader) ..._fields(2),
       ..._fields(0),
       if (!prioritizeHeader) ..._fields(2),
+      EditorDisclosure(
+        title: 'Motion',
+        children: [
+          EditorNumberField(
+            label: 'Reveal duration',
+            unit: 's',
+            value: project.sheetIntroSeconds,
+            min: 0,
+            max: 2,
+            onChanged: (value) {
+              project.sheetIntroSeconds = value < .1 ? 0 : value;
+              onPreviewUpdated();
+              onChanged();
+            },
+          ),
+          EditorNumberField(
+            label: 'Slide speed',
+            unit: 's',
+            digits: 2,
+            value: project.slideSeconds,
+            min: .15,
+            max: .8,
+            onChanged: (value) {
+              project.slideSeconds = value;
+              onChanged();
+            },
+          ),
+          const Text('Slide time is included in each clip’s duration.'),
+          TextButton(
+            onPressed: () {
+              for (final clip in project.clips) {
+                clip.duration = 1.56;
+                clip.normalize();
+              }
+              project.slideSeconds = .35;
+              onPreviewUpdated();
+              onChanged();
+            },
+            child: const Text('Use reference pace · 1.56s per card'),
+          ),
+        ],
+      ),
       for (final (index, label) in [
         (1, 'Look'),
         (3, 'Place buttons'),
         (4, 'Featured review'),
       ])
-        ExpansionTile(
-          tilePadding: EdgeInsets.zero,
-          title: Text(label),
-          children: _fields(index),
-        ),
+        EditorDisclosure(title: label, children: _fields(index)),
     ],
   );
 
@@ -135,9 +174,8 @@ class MapsPlaceEditor extends StatelessWidget {
           _field('Address', addressController),
         ],
       ),
-      ExpansionTile(
-        tilePadding: EdgeInsets.zero,
-        title: const Text('More place details'),
+      EditorDisclosure(
+        title: 'More place details',
         children: [
           _field(
             'Rating',

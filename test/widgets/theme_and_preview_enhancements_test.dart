@@ -144,6 +144,38 @@ void main() {
       await tester.pump();
     });
 
+    testWidgets('seeking through the preview transport pauses playback', (
+      tester,
+    ) async {
+      final project = ReelProject(
+        clips: [
+          ReelClip(
+            id: 'a',
+            path: 'a.jpg',
+            name: 'Photo',
+            isVideo: false,
+            duration: 8,
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: TimelinePreview(project: project, startAtBeginning: true),
+          ),
+        ),
+      );
+      await tester.tap(find.byTooltip('Play preview'));
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Preview position'));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.byTooltip('Play preview'), findsOneWidget);
+      final canvas = tester.widget<ReelCanvas>(find.byType(ReelCanvas));
+      expect(canvas.position, closeTo(4, .1));
+      expect(canvas.playing, isFalse);
+    });
+
     testWidgets('loops smoothly across duration when playing', (tester) async {
       final clip = ReelClip(
         id: 'clip1',

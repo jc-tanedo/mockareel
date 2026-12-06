@@ -14,6 +14,7 @@ import '../pages/maps_web_search_page.dart';
 import '../services/media_edits.dart';
 import '../services/project_store.dart';
 import 'editor_section_card.dart';
+import 'editor_number_field.dart';
 import 'media_edits_editor.dart';
 import 'place_actions_editor.dart';
 import 'streetview_chrome.dart';
@@ -171,9 +172,10 @@ class _StreetviewInspectorState extends State<StreetviewInspector> {
     double min,
     double max,
     ValueChanged<double> change,
-  ) => EditorSlider(
+  ) => EditorNumberField(
     label: label,
-    valueLabel: '${value.toStringAsFixed(2)}s',
+    unit: 's',
+    digits: 2,
     value: value,
     min: min,
     max: max,
@@ -189,10 +191,10 @@ class _StreetviewInspectorState extends State<StreetviewInspector> {
     double max,
     ValueChanged<double> change, {
     bool percent = false,
-  }) => EditorSlider(
+  }) => EditorNumberField(
     label: label,
-    valueLabel:
-        '${(percent ? value * 100 : value).toStringAsFixed(1)}${percent ? '%' : '°'}',
+    unit: percent ? '%' : '°',
+    scale: percent ? 100 : 1,
     value: value,
     min: min,
     max: max,
@@ -495,9 +497,8 @@ class StreetviewJourneyControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final journey = project.streetview;
-    return ExpansionTile(
-      title: const Text('Journey timing and ending'),
-      childrenPadding: const EdgeInsets.symmetric(horizontal: 16),
+    return EditorDisclosure(
+      title: 'Journey timing and ending',
       children: [
         for (final (label, value, update)
             in <(String, double, ValueChanged<double>)>[
@@ -512,9 +513,10 @@ class StreetviewJourneyControls extends StatelessWidget {
                 (v) => journey.laterMapSeconds = v,
               ),
             ])
-          EditorSlider(
+          EditorNumberField(
             label: label,
-            valueLabel: '${value.toStringAsFixed(2)}s',
+            unit: 's',
+            digits: 2,
             value: value,
             min: .5,
             max: 30,

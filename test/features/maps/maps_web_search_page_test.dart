@@ -187,6 +187,12 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      final searchDecoration = tester
+          .widget<InputDecorator>(find.byType(InputDecorator))
+          .decoration;
+      final searchBorder =
+          searchDecoration.enabledBorder! as OutlineInputBorder;
+      expect(searchBorder.borderRadius, BorderRadius.zero);
       await tester.enterText(find.byType(TextField), 'old');
       await tester.tap(find.byTooltip('Search Google Maps'));
       await tester.pump();

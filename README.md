@@ -18,7 +18,7 @@
 
 Mockareel is a Flutter editor for 9:16 videos that recreate familiar app interfaces. Choose a template, add your media, customize the UI, and export a reel. Projects save locally and can be shared as portable backups.
 
-> **New in 0.18:** A shared Clips, Scene, and Audio editor, simpler export controls, original clip audio with music fade-out, live Feed app launch and close, and Streetview 3D wall picking from the preview. [Releases](https://github.com/jc-tanedo/mockareel/releases).
+> **New in 0.18.1** — A compact editor with an expandable preview, drag-to-reorder thumbnails, collapsible clip properties, and square input fields for precise editing. [Releases](https://github.com/jc-tanedo/mockareel/releases).
 
 ## Templates
 
