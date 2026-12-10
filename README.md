@@ -33,9 +33,11 @@ All templates support photos, trimmed video, animated GIFs with timing/loop cont
 
 ## Get started
 
-1. Install an APK from [Releases](https://github.com/jc-tanedo/mockareel/releases) or the run summary of an [Android debug build](https://github.com/jc-tanedo/mockareel/actions/workflows/android-debug.yml). Earlier previews remain on [`apk-preview`](https://github.com/jc-tanedo/mockareel/tree/apk-preview).
+1. [Install Mockareel with Obtainium][obtainium] for release updates, or [download the signed APK from the latest release](https://github.com/jc-tanedo/mockareel/releases/latest). Debug APKs are available in the run summary of each [Android debug build](https://github.com/jc-tanedo/mockareel/actions/workflows/android-debug.yml). Earlier previews remain on [`apk-preview`](https://github.com/jc-tanedo/mockareel/tree/apk-preview).
 2. Select **New project**, choose a template, and add your photos or videos.
 3. Arrange your media in **Clips**, preview the result, then select **Export → Export video**.
+
+[obtainium]: https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fapp%2F%257B%2522id%2522%253A%2522dev.mockareel.mockareel%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fgithub.com%252Fjc-tanedo%252Fmockareel%2522%252C%2522author%2522%253A%2522jc-tanedo%2522%252C%2522name%2522%253A%2522Mockareel%2522%252C%2522additionalSettings%2522%253A%2522%257B%255C%2522apkFilterRegEx%255C%2522%253A%255C%2522%2528%255E%257C%252F%2529mockareel-%255B0-9%255D%252B%255B.%255D%255B0-9%255D%252B%255B.%255D%255B0-9%255D%252B-release%255B.%255Dapk%2524%255C%2522%252C%255C%2522autoApkFilterByArch%255C%2522%253Afalse%257D%2522%257D
 
 [Full user guide →](docs/user-guide.md)
 
